@@ -1,5 +1,7 @@
-import { X, MapPin, Building2, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { X, MapPin, Building2, Clock, Share2, Check } from 'lucide-react';
 import {
+  formatStatusText,
   getCategoryMeta,
   MODERATION_LABELS,
   PRIORITIES,
@@ -16,6 +18,8 @@ interface Props {
 }
 
 export default function ReportDetailModal({ report, history = [], onClose }: Props) {
+  const [copied, setCopied] = useState(false);
+
   if (!report) return null;
 
   const cat = getCategoryMeta(report.kategorija);
@@ -23,6 +27,17 @@ export default function ReportDetailModal({ report, history = [], onClose }: Pro
   const priority = PRIORITIES.find((p) => p.id === report.prioritet);
   const mod = report.moderation_status ? MODERATION_LABELS[report.moderation_status] : null;
   const photos = report.photos ?? [];
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = `${window.location.origin}/?report=${encodeURIComponent(report.id)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback ignored if clipboard permissions are blocked
+    }
+  };
 
   return (
     <dialog className="modal modal-open" open onCancel={onClose}>
@@ -38,14 +53,34 @@ export default function ReportDetailModal({ report, history = [], onClose }: Pro
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-circle btn-ghost"
-            onClick={onClose}
-            aria-label="Zatvori"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost gap-1.5"
+              onClick={() => void handleCopyShareLink()}
+              title="Kopiraj link na ovu prijavu"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-success" />
+                  <span className="text-xs text-success">Kopirano</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-4 h-4" />
+                  <span className="hidden sm:inline text-xs">Kopiraj link</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-circle btn-ghost"
+              onClick={onClose}
+              aria-label="Zatvori"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 mt-4">
@@ -113,7 +148,7 @@ export default function ReportDetailModal({ report, history = [], onClose }: Pro
                     <div className="timeline-end timeline-box text-xs w-full">
                       <div className="flex justify-between gap-2 font-semibold">
                         <span>
-                          {entry.old_status ?? '—'} → {entry.new_status}
+                          {formatStatusText(entry.old_status)} → {formatStatusText(entry.new_status)}
                         </span>
                         <span className="opacity-60">
                           {new Date(entry.changed_at).toLocaleString('bs-BA')}

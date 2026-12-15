@@ -1,32 +1,67 @@
+import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
-import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
+import { File as ExpoFile } from 'expo-file-system';
 import { API_GATEWAY_URL, supabase } from './supabase';
 import {
   getRemainingCooldownMinutes,
   inferImageMime,
   MAX_PHOTO_BYTES,
 } from './validation';
-import type { Report, ReportCategoryId, ReportPriorityId } from '../constants/Categories';
+import type {
+  Report,
+  ReportCategoryId,
+  ReportPriorityId,
+  StatusHistoryEntry,
+} from '../constants/Categories';
 
 const PUBLIC_REPORT_COLUMNS =
+  'id, kategorija, opis, latitude, longitude, status, prioritet, nadlezna_institucija, photos, created_at';
+
+const LEGACY_REPORT_COLUMNS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, photos, created_at';
 
 const OWN_REPORT_COLUMNS =
-  'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, photos, created_at';
+  'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, nadlezna_institucija, photos, created_at';
 
 function isMissingViewError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return (
     error.code === '42P01' ||
     error.code === 'PGRST205' ||
-    Boolean(error.message?.includes('public_reports'))
+    Boolean(error.message?.includes('public_reports') || error.message?.includes('public_status_history'))
   );
 }
 
 function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
-  return error.code === '42703' || Boolean(error.message?.includes('moderation_status'));
+  return (
+    error.code === '42703' ||
+    Boolean(
+      error.message?.includes('moderation_status') ||
+        error.message?.includes('nadlezna_institucija')
+    )
+  );
+}
+
+async function readLocalPhotoBytes(uri: string): Promise<ArrayBuffer> {
+  if (Platform.OS === 'web') {
+    const response = await fetch(uri);
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > MAX_PHOTO_BYTES) {
+      throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
+    }
+    return buffer;
+  }
+
+  const localFile = new ExpoFile(uri);
+  if (localFile.exists && localFile.size > MAX_PHOTO_BYTES) {
+    throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
+  }
+  const buffer = await localFile.arrayBuffer();
+  if (buffer.byteLength > MAX_PHOTO_BYTES) {
+    throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
+  }
+  return buffer;
 }
 
 export async function fetchPublicReports(): Promise<Report[]> {
@@ -39,10 +74,10 @@ export async function fetchPublicReports(): Promise<Report[]> {
     return (data ?? []) as Report[];
   }
 
-  if (isMissingViewError(error)) {
+  if (isMissingViewError(error) || isMissingColumnError(error)) {
     const fallback = await supabase
       .from('reports')
-      .select(PUBLIC_REPORT_COLUMNS)
+      .select(LEGACY_REPORT_COLUMNS)
       .order('created_at', { ascending: false });
     if (fallback.error) throw fallback.error;
     return (fallback.data ?? []) as Report[];
@@ -65,7 +100,7 @@ export async function fetchUserReports(userId: string): Promise<Report[]> {
   if (isMissingColumnError(error)) {
     const fallback = await supabase
       .from('reports')
-      .select(PUBLIC_REPORT_COLUMNS)
+      .select(LEGACY_REPORT_COLUMNS)
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     if (fallback.error) throw fallback.error;
@@ -76,7 +111,6 @@ export async function fetchUserReports(userId: string): Promise<Report[]> {
 }
 
 export async function fetchReportById(id: string): Promise<Report | null> {
-  // Prefer own/full record if visible under RLS (allows viewing own pending reports)
   const ownAttempt = await supabase
     .from('reports')
     .select(OWN_REPORT_COLUMNS)
@@ -90,7 +124,7 @@ export async function fetchReportById(id: string): Promise<Report | null> {
   if (ownAttempt.error && isMissingColumnError(ownAttempt.error)) {
     const legacy = await supabase
       .from('reports')
-      .select(PUBLIC_REPORT_COLUMNS)
+      .select(LEGACY_REPORT_COLUMNS)
       .eq('id', id)
       .maybeSingle();
     if (!legacy.error && legacy.data) {
@@ -111,6 +145,31 @@ export async function fetchReportById(id: string): Promise<Report | null> {
   return null;
 }
 
+export async function fetchReportHistory(reportId: string): Promise<StatusHistoryEntry[]> {
+  const publicRes = await supabase
+    .from('public_status_history')
+    .select('id, report_id, old_status, new_status, komentar, changed_at')
+    .eq('report_id', reportId)
+    .order('changed_at', { ascending: false });
+
+  if (!publicRes.error) {
+    return (publicRes.data ?? []) as StatusHistoryEntry[];
+  }
+
+  // Fallback for own/moderator reports or before migration 004 is applied
+  const directRes = await supabase
+    .from('status_history')
+    .select('id, report_id, old_status, new_status, komentar, changed_at')
+    .eq('report_id', reportId)
+    .order('changed_at', { ascending: false });
+
+  if (!directRes.error) {
+    return (directRes.data ?? []) as StatusHistoryEntry[];
+  }
+
+  return [];
+}
+
 export interface SubmitReportParams {
   user: User;
   session: Session | null;
@@ -121,7 +180,9 @@ export interface SubmitReportParams {
   photos: string[];
 }
 
-export async function submitReport(params: SubmitReportParams): Promise<{ moderationStatus?: string }> {
+export async function submitReport(
+  params: SubmitReportParams
+): Promise<{ moderationStatus?: string }> {
   if (API_GATEWAY_URL && params.session?.access_token) {
     return submitViaRustGateway(params);
   }
@@ -140,9 +201,11 @@ async function submitViaRustGateway(
 
   for (let i = 0; i < params.photos.length; i++) {
     const uri = params.photos[i];
-    const info = await FileSystem.getInfoAsync(uri);
-    if (info.exists && 'size' in info && typeof info.size === 'number' && info.size > MAX_PHOTO_BYTES) {
-      throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
+    if (Platform.OS !== 'web') {
+      const localFile = new ExpoFile(uri);
+      if (localFile.exists && localFile.size > MAX_PHOTO_BYTES) {
+        throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
+      }
     }
     const { ext, contentType } = inferImageMime(uri);
     form.append('photos', {
@@ -195,26 +258,18 @@ async function submitViaSupabaseDirect(
     }
   }
 
-  // 2. Validate & upload photos under user-scoped folder: <user_id>/<filename>
+  // 2. Validate & upload photos using modern Expo SDK 58 File API
   const uploadedPaths: string[] = [];
   try {
     for (const uri of params.photos) {
-      const info = await FileSystem.getInfoAsync(uri);
-      if (info.exists && 'size' in info && typeof info.size === 'number' && info.size > MAX_PHOTO_BYTES) {
-        throw new Error('Fotografija premašuje maksimalnu dozvoljenu veličinu od 5 MB.');
-      }
-
-      const base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
+      const buffer = await readLocalPhotoBytes(uri);
       const { ext, contentType } = inferImageMime(uri);
       const randomPart = Math.random().toString(36).slice(2, 10);
       const filePath = `${params.user.id}/${Date.now()}-${randomPart}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('report-photos')
-        .upload(filePath, decode(base64), { contentType, upsert: false });
+        .upload(filePath, buffer, { contentType, upsert: false });
 
       if (uploadError) {
         console.error('Storage upload error:', uploadError);
@@ -227,7 +282,7 @@ async function submitViaSupabaseDirect(
     }
 
     // 3. Insert report into database
-    const { data, error: insertError } = await supabase
+    const { error: insertError } = await supabase
       .from('reports')
       .insert({
         user_id: params.user.id,
@@ -242,17 +297,18 @@ async function submitViaSupabaseDirect(
       .single();
 
     if (insertError) {
+      if (insertError.message?.includes('USER_BANNED')) {
+        throw new Error('Vaš račun je blokiran zbog kršenja pravila korištenja.');
+      }
       if (insertError.message?.includes('COOLDOWN_ACTIVE')) {
         throw new Error('Zaštita od spama. Molimo sačekajte 5 minuta između prijava.');
       }
       throw insertError;
     }
 
-    void data;
     const isPendingAnonPhoto = Boolean(params.user.is_anonymous && uploadedPaths.length > 0);
     return { moderationStatus: isPendingAnonPhoto ? 'pending' : 'approved' };
   } catch (err) {
-    // Roll back uploaded photos so failed DB inserts never leave orphaned storage files
     if (uploadedPaths.length > 0) {
       await supabase.storage.from('report-photos').remove(uploadedPaths).catch(() => {});
     }

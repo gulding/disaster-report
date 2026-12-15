@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeStats,
+  detectPiiInText,
   filterReports,
+  isValidJmbg,
   isWithinBiHBounds,
   validateWebReportForm,
   type Report,
@@ -50,14 +52,22 @@ const sampleReports: Report[] = [
   },
 ];
 
-test('validateWebReportForm blocks unsafe file MIME types and oversized uploads', () => {
+test('isValidJmbg & detectPiiInText catch Bosnian JMBG and phone numbers cleanly', () => {
+  assert.equal(isValidJmbg('1505995175000'), true);
+  assert.equal(isValidJmbg('1505995175001'), false);
+  assert.ok(detectPiiInText('JMBG 1505995175000'));
+  assert.ok(detectPiiInText('Zovite na +387 61 987 654'));
+  assert.equal(detectPiiInText('Ulica Zmaja od Bosne 14, rupa pored semafora'), null);
+});
+
+test('validateWebReportForm blocks unsafe MIME types, oversized uploads, and PII', () => {
   assert.ok(
     validateWebReportForm({
       category: 'rupa',
       description: 'Validan opis problema na ulici',
       priority: 'srednji',
       location: { latitude: 43.85, longitude: 18.41 },
-      files: [{ size: 1024, type: 'image/svg+xml' }], // SVG XSS vector blocked
+      files: [{ size: 1024, type: 'image/svg+xml' }],
     })
   );
 
@@ -67,7 +77,17 @@ test('validateWebReportForm blocks unsafe file MIME types and oversized uploads'
       description: 'Validan opis problema na ulici',
       priority: 'srednji',
       location: { latitude: 43.85, longitude: 18.41 },
-      files: [{ size: 6 * 1024 * 1024, type: 'image/jpeg' }], // > 5 MB
+      files: [{ size: 6 * 1024 * 1024, type: 'image/jpeg' }],
+    })
+  );
+
+  assert.ok(
+    validateWebReportForm({
+      category: 'rupa',
+      description: 'Nazovite me na 061-123-456 za lokaciju',
+      priority: 'srednji',
+      location: { latitude: 43.85, longitude: 18.41 },
+      files: [],
     })
   );
 

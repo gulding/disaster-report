@@ -13,10 +13,11 @@ import { submitWebReport } from '../lib/reportsApi';
 import { API_GATEWAY_URL } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { LocationPickerMap } from '../components/ReportMap';
+import TurnstileWidget, { TURNSTILE_SITE_KEY } from '../components/TurnstileWidget';
 
 export default function SubmitReportPage() {
   const navigate = useNavigate();
-  const { ensureAnonOrUser } = useAuth();
+  const { user, ensureAnonOrUser } = useAuth();
 
   const [category, setCategory] = useState<ReportCategoryId>('rupa');
   const [priority, setPriority] = useState<ReportPriorityId>('srednji');
@@ -26,10 +27,13 @@ export default function SubmitReportPage() {
     longitude: 18.4131,
   });
   const [files, setFiles] = useState<File[]>([]);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const needsCaptcha = Boolean(TURNSTILE_SITE_KEY && !user);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -73,15 +77,20 @@ export default function SubmitReportPage() {
       return;
     }
 
+    if (needsCaptcha && !captchaToken) {
+      setError('Molimo potvrdite sigurnosnu provjeru (Turnstile) prije slanja.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const { user, session } = await ensureAnonOrUser();
-      if (!user) {
+      const { user: activeUser, session } = await ensureAnonOrUser(captchaToken ?? undefined);
+      if (!activeUser) {
         throw new Error('Nije moguće uspostaviti sesiju.');
       }
 
       const result = await submitWebReport({
-        user,
+        user: activeUser,
         session,
         category,
         description,
@@ -97,6 +106,7 @@ export default function SubmitReportPage() {
       );
       setDescription('');
       setFiles([]);
+      setCaptchaToken(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Greška pri slanju prijave.');
     } finally {
@@ -112,7 +122,8 @@ export default function SubmitReportPage() {
         <div>
           <h1 className="text-2xl font-extrabold">Nova građanska prijava</h1>
           <p className="text-sm opacity-75">
-            Prijavite problem anonimno ili putem svog računa. Sistem automatski štiti od spama.
+            Prijavite problem anonimno ili putem svog računa. Sistem automatski štiti od spama i
+            curenja ličnih podataka.
           </p>
         </div>
         <div className="badge badge-outline badge-primary gap-1.5 py-3">
@@ -258,6 +269,8 @@ export default function SubmitReportPage() {
               </div>
             )}
           </fieldset>
+
+          {needsCaptcha && <TurnstileWidget onToken={setCaptchaToken} />}
 
           <div className="card-actions justify-end pt-2">
             <button type="submit" className="btn btn-primary btn-wide" disabled={submitting}>

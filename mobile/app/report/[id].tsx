@@ -10,18 +10,29 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
-import { fetchReportById } from '../../lib/reportsApi';
+import { fetchReportById, fetchReportHistory } from '../../lib/reportsApi';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import {
   Categories,
   ModerationLabels,
   Priorities,
+  Statuses,
   type Report,
+  type ReportStatus,
+  type StatusHistoryEntry,
 } from '../../constants/Categories';
 import StatusBadge from '../../components/StatusBadge';
 import { SinglePinMapView } from '../../components/AppMap';
 
 const { width } = Dimensions.get('window');
+
+function formatStatusLabel(status: string | null): string {
+  if (!status) return '—';
+  if (status in Statuses) {
+    return Statuses[status as ReportStatus];
+  }
+  return status;
+}
 
 export default function ReportDetailScreen() {
   const Colors = useThemeColors();
@@ -30,6 +41,7 @@ export default function ReportDetailScreen() {
   const reportId = Array.isArray(id) ? id[0] : id;
 
   const [report, setReport] = useState<Report | null>(null);
+  const [history, setHistory] = useState<StatusHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,8 +52,14 @@ export default function ReportDetailScreen() {
         return;
       }
       try {
-        const data = await fetchReportById(reportId);
-        if (active) setReport(data);
+        const [data, hist] = await Promise.all([
+          fetchReportById(reportId),
+          fetchReportHistory(reportId),
+        ]);
+        if (active) {
+          setReport(data);
+          setHistory(hist);
+        }
       } catch (error) {
         console.error('Error fetching report:', error);
       } finally {
@@ -74,6 +92,8 @@ export default function ReportDetailScreen() {
   const priority = Priorities.find((p) => p.id === report.prioritet);
   const dateStr = new Date(report.created_at).toLocaleString('bs-BA');
   const modStatus = report.moderation_status;
+  const institutionName =
+    report.nadlezna_institucija || category?.institution || 'Nadležna općinska služba';
 
   return (
     <ScrollView style={styles.container}>
@@ -126,6 +146,11 @@ export default function ReportDetailScreen() {
           Prijavljeno: {dateStr} • {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
         </Text>
 
+        <View style={styles.institutionCard}>
+          <Text style={styles.institutionLabel}>Nadležna institucija</Text>
+          <Text style={styles.institutionValue}>{institutionName}</Text>
+        </View>
+
         <View style={styles.divider} />
 
         <Text style={styles.sectionTitle}>Opis</Text>
@@ -155,6 +180,34 @@ export default function ReportDetailScreen() {
             </ScrollView>
           </>
         )}
+
+        {history.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <Text style={styles.sectionTitle}>Historija statusa</Text>
+            <View style={styles.timeline}>
+              {history.map((entry, idx) => (
+                <View key={entry.id} style={styles.timelineItem}>
+                  <View style={styles.timelineRail}>
+                    <View style={styles.timelineDot} />
+                    {idx < history.length - 1 && <View style={styles.timelineLine} />}
+                  </View>
+                  <View style={styles.timelineCard}>
+                    <Text style={styles.timelineTransition}>
+                      {formatStatusLabel(entry.old_status)} → {formatStatusLabel(entry.new_status)}
+                    </Text>
+                    <Text style={styles.timelineDate}>
+                      {new Date(entry.changed_at).toLocaleString('bs-BA')}
+                    </Text>
+                    {entry.komentar ? (
+                      <Text style={styles.timelineComment}>{entry.komentar}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
       </View>
     </ScrollView>
   );
@@ -178,7 +231,7 @@ const getStyles = (Colors: ThemeColors) =>
       fontSize: 16,
     },
     mapContainer: {
-      height: 200,
+      height: 220,
       width: '100%',
     },
     map: {
@@ -190,6 +243,7 @@ const getStyles = (Colors: ThemeColors) =>
     },
     content: {
       padding: 16,
+      paddingBottom: 32,
       backgroundColor: Colors.card,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -238,7 +292,26 @@ const getStyles = (Colors: ThemeColors) =>
     dateText: {
       fontSize: 12,
       color: Colors.textSecondary,
-      marginBottom: 16,
+      marginBottom: 12,
+    },
+    institutionCard: {
+      backgroundColor: Colors.background,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 10,
+      padding: 12,
+    },
+    institutionLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      color: Colors.textSecondary,
+      marginBottom: 3,
+    },
+    institutionValue: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: Colors.text,
     },
     divider: {
       height: 1,
@@ -265,5 +338,54 @@ const getStyles = (Colors: ThemeColors) =>
       height: 200,
       borderRadius: 12,
       marginRight: 10,
+    },
+    timeline: {
+      marginTop: 4,
+    },
+    timelineItem: {
+      flexDirection: 'row',
+      gap: 12,
+      marginBottom: 12,
+    },
+    timelineRail: {
+      alignItems: 'center',
+      width: 14,
+    },
+    timelineDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: Colors.primary,
+      marginTop: 5,
+    },
+    timelineLine: {
+      flex: 1,
+      width: 2,
+      backgroundColor: Colors.border,
+      marginTop: 4,
+    },
+    timelineCard: {
+      flex: 1,
+      backgroundColor: Colors.background,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 10,
+      padding: 10,
+    },
+    timelineTransition: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: Colors.text,
+    },
+    timelineDate: {
+      fontSize: 11,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    timelineComment: {
+      fontSize: 13,
+      color: Colors.text,
+      marginTop: 6,
+      lineHeight: 19,
     },
   });

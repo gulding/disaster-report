@@ -1,0 +1,32 @@
+services:
+  rust-api:
+    build:
+      context: ./rust-api
+      dockerfile: Dockerfile
+    container_name: prijavi-problem-bih-api
+    env_file:
+      - ./rust-api/.env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+    container_name: prijavi-problem-bih-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - rust-api
+    restart: unless-stopped

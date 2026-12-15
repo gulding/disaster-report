@@ -10,7 +10,9 @@ interface AuthContextValue {
   isAnonymous: boolean;
   role: UserRole;
   authReady: boolean;
-  ensureAnonOrUser: () => Promise<{ user: User | null; session: Session | null }>;
+  ensureAnonOrUser: (
+    captchaToken?: string
+  ) => Promise<{ user: User | null; session: Session | null }>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -68,13 +70,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [syncRole]);
 
-  const ensureAnonOrUser = useCallback(async () => {
+  const ensureAnonOrUser = useCallback(async (captchaToken?: string) => {
     const { data } = await supabase.auth.getSession();
     if (data.session?.user) {
       setSession(data.session);
       return { user: data.session.user, session: data.session };
     }
-    const { data: anonData, error } = await supabase.auth.signInAnonymously();
+    const { data: anonData, error } = await supabase.auth.signInAnonymously(
+      captchaToken ? { options: { captchaToken } } : undefined
+    );
     if (error) throw new Error('Nije moguće pokrenuti anonimnu sesiju: ' + error.message);
     setSession(anonData.session);
     return { user: anonData.user, session: anonData.session };

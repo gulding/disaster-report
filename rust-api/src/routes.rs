@@ -3,7 +3,10 @@ use crate::config::AppConfig;
 use crate::error::ApiError;
 use crate::geo_bih::is_inside_bih;
 use crate::media::sanitize_image;
-use crate::notify::{dispatch_institution_alert, institution_for_category, AlertPayload};
+use crate::notify::{
+    dispatch_institution_alert, institution_for_category, AlertPayload, EmailDispatchConfig,
+};
+use crate::pii::detect_pii;
 use crate::rate_limit::SlidingWindowLimiter;
 use crate::supabase::{NewReportRecord, SupabaseClient};
 use axum::extract::{ConnectInfo, Multipart, State};
@@ -183,6 +186,9 @@ pub async fn create_report(
             "Opis mora imati između {MIN_OPIS_LEN} i {MAX_OPIS_LEN} znakova."
         )));
     }
+    if let Some(pii_err) = detect_pii(&opis) {
+        return Err(ApiError::BadRequest(pii_err.to_string()));
+    }
 
     let lat = latitude
         .ok_or_else(|| ApiError::BadRequest("Geografska širina (latitude) je obavezna.".to_string()))?;
@@ -247,6 +253,18 @@ pub async fn create_report(
     // 8. Fire-and-forget async notification dispatch to responsible BiH authority
     let http = state.http.clone();
     let webhook = state.config.institution_webhook_url.clone();
+    let email_cfg = match (
+        &state.config.resend_api_key,
+        &state.config.alert_from_email,
+        &state.config.alert_to_email,
+    ) {
+        (Some(api_key), Some(from_email), Some(to_email)) => Some(EmailDispatchConfig {
+            resend_api_key: api_key.clone(),
+            from_email: from_email.clone(),
+            to_email: to_email.clone(),
+        }),
+        _ => None,
+    };
     let alert_payload = AlertPayload {
         report_id: inserted.id.clone(),
         kategorija,
@@ -257,7 +275,8 @@ pub async fn create_report(
         opis,
     };
     tokio::spawn(async move {
-        dispatch_institution_alert(&http, webhook.as_deref(), alert_payload).await;
+        dispatch_institution_alert(&http, webhook.as_deref(), email_cfg.as_ref(), alert_payload)
+            .await;
     });
 
     let moderation_status = inserted.moderation_status.unwrap_or_else(|| {

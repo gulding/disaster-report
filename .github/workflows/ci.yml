@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   mobile-ci:
-    name: Mobile App (Typecheck & Tests)
+    name: Mobile App — Expo SDK 58 (Typecheck & Tests)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,7 +31,7 @@ jobs:
         run: npm test
 
   web-ci:
-    name: Web Portal — DaisyUI 5 (Typecheck, Tests & Build)
+    name: Web Portal — DaisyUI 5 (Typecheck, Tests, Build & Audit)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -58,7 +58,7 @@ jobs:
         run: npm audit --audit-level=high
 
   rust-ci:
-    name: Rust Security Gateway (Fmt, Clippy & Tests)
+    name: Rust Security Gateway (Clippy, Tests & Cargo Audit)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -73,12 +73,18 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Unit & router tests
         run: cargo test
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+      - name: Security advisory audit
+        run: cargo audit
 
   security-hygiene:
-    name: Repository Secret Hygiene
+    name: Secret & Hygiene Scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Ensure no .env secret files are committed
         run: |
           TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env($|\..+)' | grep -v '\.env\.example$' || true)
@@ -88,3 +94,12 @@ jobs:
             exit 1
           fi
           echo "OK: No tracked .env secret files found."
+      - name: Scan tracked files for leaked private keys or secret tokens
+        run: |
+          LEAKS=$(git grep -n -E '(-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|sb_secret_[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,})' -- ':!.github/workflows/ci.yml' ':!*.example' || true)
+          if [ -n "$LEAKS" ]; then
+            echo "ERROR: Potential secret leaked in tracked files:"
+            echo "$LEAKS"
+            exit 1
+          fi
+          echo "OK: No private keys or secret tokens detected."

@@ -94,14 +94,14 @@ impl JwtVerifier {
         // Fast path: check cached JWKS (TTL 15 minutes)
         {
             let guard = self.cache.read().await;
-            if let Some(cached) = guard.as_ref() {
-                if cached.fetched_at.elapsed() < Duration::from_secs(900) {
-                    if let Some(jwk) = cached.jwks.find(kid) {
-                        return DecodingKey::from_jwk(jwk).map_err(|_| {
-                            ApiError::Unauthorized("Nevažeći javni ključ za token.".to_string())
-                        });
-                    }
-                }
+            let cached_jwk = guard
+                .as_ref()
+                .filter(|c| c.fetched_at.elapsed() < Duration::from_secs(900))
+                .and_then(|c| c.jwks.find(kid));
+            if let Some(jwk) = cached_jwk {
+                return DecodingKey::from_jwk(jwk).map_err(|_| {
+                    ApiError::Unauthorized("Nevažeći javni ključ za token.".to_string())
+                });
             }
         }
 

@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { RefreshCw, Search, PlusCircle, AlertTriangle, CheckCircle2, Clock, Activity } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  RefreshCw,
+  Search,
+  PlusCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Activity,
+} from 'lucide-react';
 import {
   CATEGORIES,
   computeStats,
@@ -12,24 +20,47 @@ import {
   type ReportCategoryId,
   type ReportPriorityId,
   type ReportStatus,
+  type StatusHistoryEntry,
 } from '../lib/domain';
-import { fetchPublicReports } from '../lib/reportsApi';
+import { fetchPublicReports, fetchPublicStatusHistory } from '../lib/reportsApi';
 import { getPhotoPublicUrl } from '../lib/supabase';
 import { ReportMap } from '../components/ReportMap';
 import ReportDetailModal from '../components/ReportDetailModal';
 
 export default function MapPortalPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [selectedHistory, setSelectedHistory] = useState<StatusHistoryEntry[]>([]);
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ReportCategoryId | 'all'>('all');
   const [status, setStatus] = useState<ReportStatus | 'all'>('all');
   const [priority, setPriority] = useState<ReportPriorityId | 'all'>('all');
 
-  const load = async () => {
+  const openReport = useCallback(
+    (report: Report) => {
+      setSelectedReport(report);
+      setSelectedHistory([]);
+      setSearchParams({ report: report.id }, { replace: true });
+      void fetchPublicStatusHistory(report.id).then((hist) => setSelectedHistory(hist));
+    },
+    [setSearchParams]
+  );
+
+  const closeReport = useCallback(() => {
+    setSelectedReport(null);
+    setSelectedHistory([]);
+    if (searchParams.has('report')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('report');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -40,11 +71,23 @@ export default function MapPortalPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
+
+  // Auto-open shared `?report=<id>` deep-link once reports have loaded
+  useEffect(() => {
+    const sharedId = searchParams.get('report');
+    if (!sharedId || reports.length === 0) return;
+    if (selectedReport?.id === sharedId) return;
+    const match = reports.find((r) => r.id === sharedId);
+    if (match) {
+      setSelectedReport(match);
+      void fetchPublicStatusHistory(match.id).then((hist) => setSelectedHistory(hist));
+    }
+  }, [searchParams, reports, selectedReport?.id]);
 
   const stats = useMemo(() => computeStats(reports), [reports]);
   const filtered = useMemo(
@@ -191,7 +234,7 @@ export default function MapPortalPage() {
       </div>
 
       {/* Live Map */}
-      <ReportMap reports={filtered} onSelectReport={setSelectedReport} />
+      <ReportMap reports={filtered} onSelectReport={openReport} />
 
       {/* Filtered Report Cards */}
       <div className="space-y-3">
@@ -225,7 +268,7 @@ export default function MapPortalPage() {
               return (
                 <article
                   key={report.id}
-                  onClick={() => setSelectedReport(report)}
+                  onClick={() => openReport(report)}
                   className="card bg-base-100 border border-base-300 shadow-xs hover:shadow-md hover:border-primary/50 transition cursor-pointer overflow-hidden"
                 >
                   {thumb && (
@@ -261,7 +304,11 @@ export default function MapPortalPage() {
         )}
       </div>
 
-      <ReportDetailModal report={selectedReport} onClose={() => setSelectedReport(null)} />
+      <ReportDetailModal
+        report={selectedReport}
+        history={selectedHistory}
+        onClose={closeReport}
+      />
     </div>
   );
 }

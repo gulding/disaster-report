@@ -15,6 +15,7 @@ export interface Category {
   name: string;
   icon: string;
   color: string;
+  institution: string;
 }
 
 export interface Report {
@@ -27,17 +28,63 @@ export interface Report {
   status: ReportStatus;
   prioritet: ReportPriorityId;
   moderation_status?: ModerationStatus;
+  nadlezna_institucija?: string | null;
   photos: string[] | null;
   created_at: string;
 }
 
+export interface StatusHistoryEntry {
+  id: string;
+  report_id: string;
+  old_status: string | null;
+  new_status: string;
+  komentar: string | null;
+  changed_at: string;
+}
+
 export const Categories: Category[] = [
-  { id: 'rupa', name: 'Rupe na cestama', icon: '🕳️', color: '#E67E22' },
-  { id: 'pozar', name: 'Požar', icon: '🔥', color: '#E74C3C' },
-  { id: 'poplava', name: 'Poplava', icon: '🌊', color: '#3498DB' },
-  { id: 'zemljotres', name: 'Zemljotres', icon: '🏔️', color: '#8B4513' },
-  { id: 'kliziste', name: 'Klizište', icon: '⛰️', color: '#795548' },
-  { id: 'infrastruktura', name: 'Oštećenje infrastrukture', icon: '🏗️', color: '#7F8C8D' },
+  {
+    id: 'rupa',
+    name: 'Rupe na cestama',
+    icon: '🕳️',
+    color: '#E67E22',
+    institution: 'Komunalno preduzeće / Direkcija za ceste',
+  },
+  {
+    id: 'pozar',
+    name: 'Požar',
+    icon: '🔥',
+    color: '#E74C3C',
+    institution: 'Vatrogasna brigada / MUP',
+  },
+  {
+    id: 'poplava',
+    name: 'Poplava',
+    icon: '🌊',
+    color: '#3498DB',
+    institution: 'Civilna zaštita',
+  },
+  {
+    id: 'zemljotres',
+    name: 'Zemljotres',
+    icon: '🏔️',
+    color: '#8B4513',
+    institution: 'Civilna zaštita / Seizmološki zavod',
+  },
+  {
+    id: 'kliziste',
+    name: 'Klizište',
+    icon: '⛰️',
+    color: '#795548',
+    institution: 'Civilna zaštita / Geološki zavod',
+  },
+  {
+    id: 'infrastruktura',
+    name: 'Oštećenje infrastrukture',
+    icon: '🏗️',
+    color: '#7F8C8D',
+    institution: 'Komunalno preduzeće / Općina',
+  },
 ];
 
 export const Priorities: { id: ReportPriorityId; label: string }[] = [

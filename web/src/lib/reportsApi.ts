@@ -1,6 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { API_GATEWAY_URL, supabase } from './supabase';
 import type {
+  BannedUser,
   ModerationStatus,
   Report,
   ReportCategoryId,
@@ -23,13 +24,31 @@ export async function fetchPublicReports(): Promise<Report[]> {
 
   if (!error) return (data ?? []) as Report[];
 
-  // Graceful fallback if migrations haven't been run yet on the connected Supabase project
   const fallback = await supabase
     .from('reports')
     .select(FALLBACK_PUBLIC_COLS)
     .order('created_at', { ascending: false });
   if (fallback.error) throw fallback.error;
   return (fallback.data ?? []) as Report[];
+}
+
+export async function fetchPublicStatusHistory(reportId: string): Promise<StatusHistoryEntry[]> {
+  const pub = await supabase
+    .from('public_status_history')
+    .select('id, report_id, old_status, new_status, komentar, changed_at')
+    .eq('report_id', reportId)
+    .order('changed_at', { ascending: false });
+
+  if (!pub.error) return (pub.data ?? []) as StatusHistoryEntry[];
+
+  const direct = await supabase
+    .from('status_history')
+    .select('id, report_id, old_status, new_status, komentar, changed_at')
+    .eq('report_id', reportId)
+    .order('changed_at', { ascending: false });
+
+  if (!direct.error) return (direct.data ?? []) as StatusHistoryEntry[];
+  return [];
 }
 
 export async function fetchAllReportsForModeration(): Promise<Report[]> {
@@ -88,6 +107,48 @@ export async function updateReportModeration(
   return data as Report;
 }
 
+export async function deleteSpamReport(report: Report): Promise<void> {
+  if (report.photos && report.photos.length > 0) {
+    await supabase.storage.from('report-photos').remove(report.photos).catch(() => {});
+  }
+  const { error } = await supabase.from('reports').delete().eq('id', report.id);
+  if (error) throw error;
+}
+
+export async function fetchBannedUsers(): Promise<BannedUser[]> {
+  const { data, error } = await supabase
+    .from('banned_users')
+    .select('*')
+    .order('banned_at', { ascending: false });
+
+  if (error) return [];
+  return (data ?? []) as BannedUser[];
+}
+
+export async function banUser(
+  userId: string,
+  reason: string,
+  bannedBy: string
+): Promise<BannedUser> {
+  const { data, error } = await supabase
+    .from('banned_users')
+    .insert({
+      user_id: userId,
+      reason: reason.trim() || 'Spam / zloupotreba',
+      banned_by: bannedBy,
+    })
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as BannedUser;
+}
+
+export async function unbanUser(userId: string): Promise<void> {
+  const { error } = await supabase.from('banned_users').delete().eq('user_id', userId);
+  if (error) throw error;
+}
+
 export async function submitWebReport(params: {
   user: User;
   session: Session | null;
@@ -127,7 +188,6 @@ export async function submitWebReport(params: {
     return { moderationStatus: payload?.moderation_status ?? 'approved' };
   }
 
-  // Hardened direct Supabase fallback with rollback on insert error
   const uploadedPaths: string[] = [];
   try {
     for (const file of params.files) {
@@ -137,7 +197,9 @@ export async function submitWebReport(params: {
         .from('report-photos')
         .upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) {
-        throw new Error('Greška pri slanju fotografije. Provjerite format (JPG/PNG/WebP) i veličinu (max 5 MB).');
+        throw new Error(
+          'Greška pri slanju fotografije. Provjerite format (JPG/PNG/WebP) i veličinu (max 5 MB).'
+        );
       }
       uploadedPaths.push(path);
     }
@@ -153,6 +215,9 @@ export async function submitWebReport(params: {
     });
 
     if (insertError) {
+      if (insertError.message?.includes('USER_BANNED')) {
+        throw new Error('Vaš račun je blokiran zbog kršenja pravila korištenja.');
+      }
       if (insertError.message?.includes('COOLDOWN_ACTIVE')) {
         throw new Error('Zaštita od spama: sačekajte 5 minuta prije nove prijave.');
       }
@@ -160,7 +225,8 @@ export async function submitWebReport(params: {
     }
 
     return {
-      moderationStatus: params.user.is_anonymous && uploadedPaths.length > 0 ? 'pending' : 'approved',
+      moderationStatus:
+        params.user.is_anonymous && uploadedPaths.length > 0 ? 'pending' : 'approved',
     };
   } catch (err) {
     if (uploadedPaths.length > 0) {

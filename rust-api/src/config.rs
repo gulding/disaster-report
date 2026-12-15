@@ -9,6 +9,9 @@ pub struct AppConfig {
     pub supabase_service_role_key: String,
     pub supabase_jwt_secret: Option<String>,
     pub institution_webhook_url: Option<String>,
+    pub resend_api_key: Option<String>,
+    pub alert_from_email: Option<String>,
+    pub alert_to_email: Option<String>,
     pub rate_limit_ip_max_requests: usize,
     pub rate_limit_ip_window_secs: u64,
     pub rate_limit_user_cooldown_secs: u64,
@@ -46,6 +49,18 @@ impl AppConfig {
             .ok()
             .filter(|v| !v.trim().is_empty());
 
+        let resend_api_key = env::var("RESEND_API_KEY")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
+
+        let alert_from_email = env::var("ALERT_FROM_EMAIL")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
+
+        let alert_to_email = env::var("ALERT_TO_EMAIL")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
+
         let rate_limit_ip_max_requests = env::var("RATE_LIMIT_IP_MAX_REQUESTS")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -69,6 +84,9 @@ impl AppConfig {
             supabase_service_role_key,
             supabase_jwt_secret,
             institution_webhook_url,
+            resend_api_key,
+            alert_from_email,
+            alert_to_email,
             rate_limit_ip_max_requests,
             rate_limit_ip_window_secs,
             rate_limit_user_cooldown_secs,

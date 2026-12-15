@@ -106,6 +106,11 @@ impl SupabaseClient {
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
+            if text.contains("USER_BANNED") {
+                return Err(ApiError::Forbidden(
+                    "Vaš račun je blokiran zbog kršenja pravila korištenja.".to_string(),
+                ));
+            }
             if text.contains("COOLDOWN_ACTIVE") {
                 return Err(ApiError::TooManyRequests(
                     "Zaštita od spama. Molimo sačekajte 5 minuta prije nove prijave.".to_string(),

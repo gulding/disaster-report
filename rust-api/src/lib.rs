@@ -4,6 +4,7 @@ pub mod error;
 pub mod geo_bih;
 pub mod media;
 pub mod notify;
+pub mod pii;
 pub mod rate_limit;
 pub mod routes;
 pub mod supabase;
@@ -109,6 +110,9 @@ mod tests {
             supabase_service_role_key: "test-key".to_string(),
             supabase_jwt_secret: Some("test-secret".to_string()),
             institution_webhook_url: None,
+            resend_api_key: None,
+            alert_from_email: None,
+            alert_to_email: None,
             rate_limit_ip_max_requests: 5,
             rate_limit_ip_window_secs: 60,
             rate_limit_user_cooldown_secs: 300,

@@ -1,28 +1,27 @@
 # Prijavi Problem BiH
 
-**Prijavi Problem BiH** is a full-stack civic reporting platform for citizens of Bosnia and Herzegovina to report local infrastructure issues and natural disasters (potholes, fires, floods, earthquakes, landslides, infrastructure damage) with defense-in-depth security, anonymous-to-account session migration, media sanitization, and municipal moderation.
+**Prijavi Problem BiH** is a full-stack civic reporting platform for citizens of Bosnia and Herzegovina to report local infrastructure issues and natural disasters (potholes, fires, floods, earthquakes, landslides, infrastructure damage) with defense-in-depth security, anonymous-to-account session migration, PII protection, media sanitization, and municipal moderation.
 
 ## Architecture
 
 | Directory | Stack | Purpose |
 | :--- | :--- | :--- |
-| `mobile/` | React Native 0.88, Expo SDK 58, Expo Router 58, TypeScript | Citizen mobile app (Android/iOS) with GPS pin picker, camera/gallery uploads, interactive BiH map, Dark/Light/System themes, and anonymous session support. |
-| `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet | Public BiH map & statistics portal, web report submission form, and protected **Admin & Moderation Dashboard** (`/admin`). |
-| `rust-api/` | **Rust**, Axum 0.8, Tokio, `image`, `geo`, `jsonwebtoken` | Optional high-security gateway providing JWKS JWT verification, IP + user sliding-window rate limiting, exact BiH polygon geofencing, magic-byte photo validation + **EXIF metadata stripping**, and BiH authority alert dispatch. |
-| `supabase/` | PostgreSQL, RLS, Triggers, Storage | Versioned SQL migrations (`001`–`003`) enforcing server-side anti-spam cooldowns, RBAC, `status_history` audit trail, privacy-safe `public_reports` view, and single-use `anon_claim_tokens` transfer RPC. |
+| `mobile/` | React Native 0.88, Expo SDK 58, Expo Router 58, TypeScript 6 | Citizen mobile app (Android/iOS + Web fallback) with high-accuracy GPS pin picker, native Google/Apple Maps, modern Expo `File` uploads, status history timeline, Dark/Light/System themes, and anonymous session support. |
+| `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet + OpenStreetMap | Public BiH map & statistics portal, shareable report deep-links (`?report=<id>`), optional Turnstile CAPTCHA web report form, and protected **Admin & Moderation Dashboard** (`/admin`) with search, spammer bans, and permanent spam deletion. |
+| `rust-api/` | **Rust**, Axum 0.8, Tokio, `image`, `geo`, `jsonwebtoken` | Optional high-security gateway providing JWKS JWT verification, IP + user sliding-window rate limiting, Bosnian JMBG/phone PII blocking, exact BiH polygon geofencing, magic-byte photo validation + **EXIF metadata stripping**, and BiH authority webhook + Resend email alerts. |
+| `supabase/` | PostgreSQL, RLS, Triggers, Views, Storage | Versioned SQL migrations (`001`–`004`) enforcing server-side anti-spam cooldowns, `banned_users` blocking, RBAC, `status_history` audit trail, privacy-safe `public_reports` & `public_status_history` views, and single-use `anon_claim_tokens` transfer RPC. |
 
 ## Key Features & Security Highlights
 
 - **Anonymous & Permanent Accounts:** Instant background anonymous sessions so citizens can report right away; registering (`updateUser`) or logging in (via one-time `anon_claim_tokens`) securely carries over all device reports without exposing user IDs publicly.
-- **Defense-in-Depth Anti-Spam:** 5-minute cooldown enforced both in PostgreSQL triggers and in the Rust gateway's IP + user sliding-window rate limiter.
-- **Privacy & Photo Safety:** Strict 5 MB JPG/PNG/WebP limits, user-scoped storage paths, and full EXIF metadata stripping + decompression-bomb limits in `rust-api`.
-- **Hybrid Moderation & Audit Trail:** Anonymous reports containing photos enter a moderation queue reviewed in the DaisyUI `/admin` dashboard; every status transition (`Novo → U obradi → Riješeno`) is recorded in `status_history`.
+- **Defense-in-Depth Anti-Spam & Moderation:** 5-minute cooldown + `banned_users` blocking enforced in PostgreSQL triggers and the Rust gateway; hybrid moderation puts anonymous photo reports into the `/admin` moderation queue.
+- **Citizen Privacy:** Deterministic Bosnian JMBG (Mod-11 checksum) & phone blocker across Mobile, Web, and Rust; full EXIF GPS/device metadata stripping in `rust-api`; `public_reports` & `public_status_history` omit user and moderator UUIDs.
 - **Synchronized Design System:** Custom DaisyUI 5 themes (`bih-light` / `bih-dark`) mirrored directly by the mobile app's Emerald/Mint color tokens.
 
 ## Quick Start
 
 ### 1. Supabase Database & Storage Setup
-Apply the versioned SQL migrations in [supabase/README.md](supabase/README.md) in order (`001` → `002` → `003`) inside your Supabase SQL Editor, enable **Anonymous sign-ins** (and optionally Cloudflare Turnstile), and promote your admin account in `public.user_roles`.
+Apply the versioned SQL migrations in [supabase/README.md](supabase/README.md) in order (`001` → `002` → `003` → `004`) inside your Supabase SQL Editor, enable **Anonymous sign-ins** (and optionally Cloudflare Turnstile), and promote your admin account in `public.user_roles`.
 
 ### 2. Mobile App (`mobile/`)
 ```bash
@@ -31,7 +30,7 @@ cp .env.example .env   # Fill in EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE
 npm install --ignore-scripts --legacy-peer-deps
 npm run typecheck
 npm test
-npx expo start
+npx expo start -c --offline
 ```
 
 ### 3. Web Citizen Portal & Admin Dashboard (`web/`)
@@ -42,17 +41,21 @@ npm install --ignore-scripts
 npm run dev            # Opens http://localhost:5173 (Admin panel at /admin)
 ```
 
-### 4. Rust Security Gateway (`rust-api/`, optional)
+### 4. Rust Security Gateway & Docker Compose (optional)
 ```bash
+# Run Rust gateway directly
 cd rust-api
 cp .env.example .env   # Fill in SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY
 cargo test
 cargo run              # Listens on http://0.0.0.0:8080
+
+# Or run Web + Rust Gateway together via Docker Compose
+docker compose up --build
 ```
-Once running, set `EXPO_PUBLIC_API_URL` (mobile) or `VITE_API_URL` (web) to route report submissions and image sanitization through the Rust gateway. Without it, both clients safely fall back to hardened direct Supabase submission.
+Set `EXPO_PUBLIC_API_URL` (mobile) or `VITE_API_URL` (web) to route report submissions and image sanitization through the Rust gateway. Without it, both clients safely fall back to hardened direct Supabase submission.
 
 ## Testing & CI
-GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs automated typechecks, unit tests, production builds, `cargo fmt` / `cargo clippy` / `cargo test`, dependency audits, and secret hygiene checks on every push and pull request.
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs automated typechecks, unit tests, production builds, `cargo clippy` / `cargo test` / `cargo audit`, dependency audits, and secret hygiene checks on every push and pull request.
 
 ## License
 MIT License — see [LICENSE](LICENSE).

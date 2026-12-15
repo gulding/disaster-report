@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  detectPiiInText,
   getRemainingCooldownMinutes,
   inferImageMime,
+  isValidJmbg,
   isWithinBiHBounds,
   validateCredentials,
   validateReportInput,
@@ -17,7 +19,27 @@ test('isWithinBiHBounds accepts BiH cities and rejects outside coordinates', () 
   assert.equal(isWithinBiHBounds(Number.NaN, 18.4), false);
 });
 
-test('validateReportInput enforces category, bounds, description length, and photo cap', () => {
+test('isValidJmbg validates official Mod-11 checksum and rejects random 13-digit numbers', () => {
+  assert.equal(isValidJmbg('1505995175000'), true);
+  assert.equal(isValidJmbg('0101990170011'), true);
+  assert.equal(isValidJmbg('1505995175001'), false); // bad checksum
+  assert.equal(isValidJmbg('3515995175000'), false); // invalid day/month
+  assert.equal(isValidJmbg('123456789012'), false); // wrong length
+});
+
+test('detectPiiInText blocks JMBG and BiH phone numbers while allowing safe street numbers', () => {
+  assert.ok(detectPiiInText('Moj JMBG je 1505995175000, javite se'));
+  assert.ok(detectPiiInText('Pozovite me na +387 61 123 456'));
+  assert.ok(detectPiiInText('Kontakt telefon 062/555-888'));
+  assert.ok(detectPiiInText('Fiksni 033-123-456'));
+  assert.equal(
+    detectPiiInText('Velika rupa na cesti M-17 kod broja 42, datum 15.12.2026.'),
+    null
+  );
+  assert.equal(detectPiiInText('Šifra stubnog mjesta 9999999999999 ne radi'), null);
+});
+
+test('validateReportInput enforces category, bounds, description length, PII, and photo cap', () => {
   assert.ok(
     validateReportInput({
       category: null,
@@ -31,10 +53,20 @@ test('validateReportInput enforces category, bounds, description length, and pho
   assert.ok(
     validateReportInput({
       category: 'rupa',
-      description: 'Test', // < 5 chars
+      description: 'Test',
       priority: 'srednji',
       location: { latitude: 43.8563, longitude: 18.4131 },
       photoCount: 1,
+    })
+  );
+
+  assert.ok(
+    validateReportInput({
+      category: 'rupa',
+      description: 'Rupa ispred kuće, zovite 061 234 567',
+      priority: 'srednji',
+      location: { latitude: 43.8563, longitude: 18.4131 },
+      photoCount: 0,
     })
   );
 
@@ -44,7 +76,7 @@ test('validateReportInput enforces category, bounds, description length, and pho
       description: 'Požar na otvorenom području u blizini naselja',
       priority: 'kritican',
       location: { latitude: 43.8563, longitude: 18.4131 },
-      photoCount: 4, // > 3 max
+      photoCount: 4,
     })
   );
 

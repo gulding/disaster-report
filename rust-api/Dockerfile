@@ -12,7 +12,7 @@ RUN touch src/lib.rs src/main.rs && cargo build --release
 # Stage 2: Minimal non-root runtime image
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home appuser
 
