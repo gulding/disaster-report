@@ -1,13 +1,41 @@
+# Dependencies
 node_modules/
+
+# Expo & Mobile
 .expo/
 dist/
-npm-debug.*
+web-build/
+expo-env.d.ts
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
 *.orig.*
-veda
-.idea
-.env*
+
+# Web build
+web/dist/
+
+# Rust build
+rust-api/target/
+
+# Logs & Debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Local DB & Test Artifacts
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+coverage/
+
+# IDE & OS
+.idea/
+.DS_Store
+Thumbs.db

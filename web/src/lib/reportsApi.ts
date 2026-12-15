@@ -1,0 +1,171 @@
+import type { Session, User } from '@supabase/supabase-js';
+import { API_GATEWAY_URL, supabase } from './supabase';
+import type {
+  ModerationStatus,
+  Report,
+  ReportCategoryId,
+  ReportPriorityId,
+  ReportStatus,
+  StatusHistoryEntry,
+  UserRole,
+} from './domain';
+
+const PUBLIC_COLS =
+  'id, kategorija, opis, latitude, longitude, status, prioritet, photos, nadlezna_institucija, created_at';
+const FALLBACK_PUBLIC_COLS =
+  'id, kategorija, opis, latitude, longitude, status, prioritet, photos, created_at';
+
+export async function fetchPublicReports(): Promise<Report[]> {
+  const { data, error } = await supabase
+    .from('public_reports')
+    .select(PUBLIC_COLS)
+    .order('created_at', { ascending: false });
+
+  if (!error) return (data ?? []) as Report[];
+
+  // Graceful fallback if migrations haven't been run yet on the connected Supabase project
+  const fallback = await supabase
+    .from('reports')
+    .select(FALLBACK_PUBLIC_COLS)
+    .order('created_at', { ascending: false });
+  if (fallback.error) throw fallback.error;
+  return (fallback.data ?? []) as Report[];
+}
+
+export async function fetchAllReportsForModeration(): Promise<Report[]> {
+  const { data, error } = await supabase
+    .from('reports')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []) as Report[];
+}
+
+export async function fetchCurrentUserRole(userId: string): Promise<UserRole> {
+  const { data, error } = await supabase
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error || !data?.role) return 'citizen';
+  if (data.role === 'admin' || data.role === 'moderator') return data.role;
+  return 'citizen';
+}
+
+export async function fetchStatusHistory(reportId: string): Promise<StatusHistoryEntry[]> {
+  const { data, error } = await supabase
+    .from('status_history')
+    .select('*')
+    .eq('report_id', reportId)
+    .order('changed_at', { ascending: false });
+
+  if (error) return [];
+  return (data ?? []) as StatusHistoryEntry[];
+}
+
+export async function updateReportModeration(
+  reportId: string,
+  patch: {
+    status: ReportStatus;
+    moderation_status: ModerationStatus;
+    moderation_reason: string | null;
+  }
+): Promise<Report> {
+  const { data, error } = await supabase
+    .from('reports')
+    .update({
+      status: patch.status,
+      moderation_status: patch.moderation_status,
+      moderation_reason: patch.moderation_reason?.trim() || null,
+    })
+    .eq('id', reportId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as Report;
+}
+
+export async function submitWebReport(params: {
+  user: User;
+  session: Session | null;
+  category: ReportCategoryId;
+  description: string;
+  priority: ReportPriorityId;
+  location: { latitude: number; longitude: number };
+  files: File[];
+}): Promise<{ moderationStatus: string }> {
+  if (API_GATEWAY_URL && params.session?.access_token) {
+    const form = new FormData();
+    form.append('kategorija', params.category);
+    form.append('opis', params.description.trim());
+    form.append('prioritet', params.priority);
+    form.append('latitude', String(params.location.latitude));
+    form.append('longitude', String(params.location.longitude));
+    for (const file of params.files) {
+      form.append('photos', file, file.name);
+    }
+
+    const res = await fetch(`${API_GATEWAY_URL}/v1/reports`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${params.session.access_token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      let msg = 'Greška pri slanju prijave.';
+      try {
+        const body = await res.json();
+        if (body?.error) msg = body.error;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    const payload = await res.json();
+    return { moderationStatus: payload?.moderation_status ?? 'approved' };
+  }
+
+  // Hardened direct Supabase fallback with rollback on insert error
+  const uploadedPaths: string[] = [];
+  try {
+    for (const file of params.files) {
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${params.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from('report-photos')
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) {
+        throw new Error('Greška pri slanju fotografije. Provjerite format (JPG/PNG/WebP) i veličinu (max 5 MB).');
+      }
+      uploadedPaths.push(path);
+    }
+
+    const { error: insertError } = await supabase.from('reports').insert({
+      user_id: params.user.id,
+      kategorija: params.category,
+      opis: params.description.trim(),
+      latitude: params.location.latitude,
+      longitude: params.location.longitude,
+      prioritet: params.priority,
+      photos: uploadedPaths,
+    });
+
+    if (insertError) {
+      if (insertError.message?.includes('COOLDOWN_ACTIVE')) {
+        throw new Error('Zaštita od spama: sačekajte 5 minuta prije nove prijave.');
+      }
+      throw insertError;
+    }
+
+    return {
+      moderationStatus: params.user.is_anonymous && uploadedPaths.length > 0 ? 'pending' : 'approved',
+    };
+  } catch (err) {
+    if (uploadedPaths.length > 0) {
+      await supabase.storage.from('report-photos').remove(uploadedPaths).catch(() => {});
+    }
+    throw err;
+  }
+}

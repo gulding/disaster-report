@@ -1,70 +1,58 @@
 # Prijavi Problem BiH
 
-Prijavi Problem BiH is a mobile and backend application designed for citizens of Bosnia and Herzegovina to easily report local infrastructure issues, natural disasters, and other communal problems directly to the relevant authorities.
+**Prijavi Problem BiH** is a full-stack civic reporting platform for citizens of Bosnia and Herzegovina to report local infrastructure issues and natural disasters (potholes, fires, floods, earthquakes, landslides, infrastructure damage) with defense-in-depth security, anonymous-to-account session migration, media sanitization, and municipal moderation.
 
-## 🚀 Features
+## Architecture
 
-- **Anonymous or Authenticated Reporting:** Users can submit reports anonymously or create an account to track the status of their reports.
-- **GPS Integration:** Automatically captures the exact geographic coordinates of the reported issue.
-- **Interactive Map:** Displays a live map of Bosnia and Herzegovina with all reported issues marked by category.
-- **Photo Evidence:** Allows users to attach photos of the issue either by taking a new picture or uploading from the gallery.
-- **Real-Time Status Tracking:** Users can track the status of their reports (New → In Progress → Resolved).
-- **Categorization:** Issues are sorted into clear categories (Potholes, Floods, Fires, Vandalism, etc.) with priority levels.
-- **Dynamic Dark/Light Mode:** Fully integrated and automated Dark/Light theme toggle that remembers user preferences.
+| Directory | Stack | Purpose |
+| :--- | :--- | :--- |
+| `mobile/` | React Native, Expo SDK 54, Expo Router 6, TypeScript | Citizen mobile app (Android/iOS) with GPS pin picker, camera/gallery uploads, interactive BiH map, Dark/Light/System themes, and anonymous session support. |
+| `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet | Public BiH map & statistics portal, web report submission form, and protected **Admin & Moderation Dashboard** (`/admin`). |
+| `rust-api/` | **Rust**, Axum 0.8, Tokio, `image`, `geo`, `jsonwebtoken` | Optional high-security gateway providing JWKS JWT verification, IP + user sliding-window rate limiting, exact BiH polygon geofencing, magic-byte photo validation + **EXIF metadata stripping**, and BiH authority alert dispatch. |
+| `supabase/` | PostgreSQL, RLS, Triggers, Storage | Versioned SQL migrations (`001`–`003`) enforcing server-side anti-spam cooldowns, RBAC, `status_history` audit trail, privacy-safe `public_reports` view, and single-use `anon_claim_tokens` transfer RPC. |
 
-## 🛠️ Technology Stack
+## Key Features & Security Highlights
 
-- **Mobile App:** React Native, Expo (SDK 54), Expo Router
-- **Mapping:** CartoDB Voyager Map Tiles (via `react-native-maps` and `UrlTile`)
-- **Backend / Database:** Supabase (PostgreSQL, Authentication, Storage)
-- **State Management:** React Hooks & Context
-- **Language:** TypeScript & JavaScript
+- **Anonymous & Permanent Accounts:** Instant background anonymous sessions so citizens can report right away; registering (`updateUser`) or logging in (via one-time `anon_claim_tokens`) securely carries over all device reports without exposing user IDs publicly.
+- **Defense-in-Depth Anti-Spam:** 5-minute cooldown enforced both in PostgreSQL triggers and in the Rust gateway's IP + user sliding-window rate limiter.
+- **Privacy & Photo Safety:** Strict 5 MB JPG/PNG/WebP limits, user-scoped storage paths, and full EXIF metadata stripping + decompression-bomb limits in `rust-api`.
+- **Hybrid Moderation & Audit Trail:** Anonymous reports containing photos enter a moderation queue reviewed in the DaisyUI `/admin` dashboard; every status transition (`Novo → U obradi → Riješeno`) is recorded in `status_history`.
+- **Synchronized Design System:** Custom DaisyUI 5 themes (`bih-light` / `bih-dark`) mirrored directly by the mobile app's Emerald/Mint color tokens.
 
-## 📱 Mobile Application Structure
+## Quick Start
 
-The mobile application is built using **Expo Router** for file-based routing.
+### 1. Supabase Database & Storage Setup
+Apply the versioned SQL migrations in [supabase/README.md](supabase/README.md) in order (`001` → `002` → `003`) inside your Supabase SQL Editor, enable **Anonymous sign-ins** (and optionally Cloudflare Turnstile), and promote your admin account in `public.user_roles`.
 
-- `app/(tabs)` - Main application tabs (New Report, Map, My Reports, Profile)
-- `app/login.tsx` & `app/register.tsx` - Authentication screens
-- `app/report/[id].tsx` - Detailed view of a specific report
-- `components/` - Reusable UI components (ReportCard, StatusBadge, CategoryPicker, LocationPicker, PhotoPicker)
-- `constants/` - Theme colors and category definitions
-- `lib/` - Supabase client initialization
+### 2. Mobile App (`mobile/`)
+```bash
+cd mobile
+cp .env.example .env   # Fill in EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_ANON_KEY
+npm install --ignore-scripts --legacy-peer-deps
+npm run typecheck
+npm test
+npx expo start
+```
 
-## 📦 Setup Instructions
+### 3. Web Citizen Portal & Admin Dashboard (`web/`)
+```bash
+cd web
+cp .env.example .env   # Fill in VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY
+npm install --ignore-scripts
+npm run dev            # Opens http://localhost:5173 (Admin panel at /admin)
+```
 
-### Prerequisites
-- Node.js installed
-- Expo Go app installed on your physical device (or an emulator)
-- A Supabase project
+### 4. Rust Security Gateway (`rust-api/`, optional)
+```bash
+cd rust-api
+cp .env.example .env   # Fill in SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY
+cargo test
+cargo run              # Listens on http://0.0.0.0:8080
+```
+Once running, set `EXPO_PUBLIC_API_URL` (mobile) or `VITE_API_URL` (web) to route report submissions and image sanitization through the Rust gateway. Without it, both clients safely fall back to hardened direct Supabase submission.
 
-### 1. Database Setup (Supabase)
-1. Create a new Supabase project.
-2. Run the provided SQL schema in the SQL Editor to create the `reports` table and necessary Row Level Security (RLS) policies.
-3. Create a public storage bucket named `report-photos`.
+## Testing & CI
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs automated typechecks, unit tests, production builds, `cargo fmt` / `cargo clippy` / `cargo test`, dependency audits, and secret hygiene checks on every push and pull request.
 
-### 2. Mobile App Setup
-1. Navigate to the `mobile` directory:
-   ```bash
-   cd mobile
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Update your Supabase credentials in `lib/supabase.ts`:
-   ```typescript
-   const supabaseUrl = 'YOUR_SUPABASE_URL';
-   const supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
-   ```
-4. Start the Expo development server:
-   ```bash
-   npx expo start
-   ```
-5. Scan the generated QR code using the Expo Go app on your phone.
-
-## 🇧🇦 Map Configuration
-The application is specifically configured for Bosnia and Herzegovina. The interactive map uses CartoDB Voyager tiles for clear, high-contrast visibility and restricts the initial view and marker clustering to the geographic bounds of BiH. The map auto-refreshes using `useFocusEffect` to ensure all new reports immediately appear on screen.
-
-## 📝 License
-This project is open-source and available under the MIT License.
+## License
+MIT License — see [LICENSE](LICENSE).

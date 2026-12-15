@@ -1,61 +1,67 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
-import { supabase } from '../../lib/supabase';
-import { useThemeColors } from '../../hooks/useThemeColors';
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  RefreshControl,
+  TouchableOpacity,
+} from 'react-native';
+import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
+import { useAuth } from '../../context/AuthContext';
 import ReportCard from '../../components/ReportCard';
+import type { Report } from '../../constants/Categories';
+import { fetchUserReports } from '../../lib/reportsApi';
 import { router, useFocusEffect } from 'expo-router';
 
 export default function ReportsScreen() {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
-  const [reports, setReports] = useState<any[]>([]);
+  const { user, isAnonymous, authReady } = useAuth();
+
+  const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
 
-  const checkUserAndFetch = async () => {
-    setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      setUserId(user.id);
-      await fetchReports(user.id);
-    } else {
-      setUserId(null);
+  const loadReports = useCallback(async () => {
+    if (!authReady) return;
+    if (!user) {
       setReports([]);
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-  };
+    try {
+      setLoading(true);
+      const data = await fetchUserReports(user.id);
+      setReports(data);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [authReady, user]);
 
   useFocusEffect(
     useCallback(() => {
-      checkUserAndFetch();
-    }, [])
+      loadReports();
+    }, [loadReports])
   );
 
-  const fetchReports = async (uid: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('reports')
-        .select('*')
-        .eq('user_id', uid)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setReports(data || []);
-    } catch (error) {
-      console.error('Error fetching reports:', error);
-    }
-  };
-
   const onRefresh = async () => {
+    if (!user) return;
     setRefreshing(true);
-    if (userId) {
-      await fetchReports(userId);
+    try {
+      const data = await fetchUserReports(user.id);
+      setReports(data);
+    } catch (error) {
+      console.error('Error refreshing reports:', error);
+    } finally {
+      setRefreshing(false);
     }
-    setRefreshing(false);
   };
 
-  if (loading && !refreshing) {
+  if (!authReady || (loading && !refreshing)) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={Colors.primary} />
@@ -63,23 +69,42 @@ export default function ReportsScreen() {
     );
   }
 
-  if (!userId) {
+  if (!user) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.emptyText}>Prijavite se da biste vidjeli svoje prijave.</Text>
-        <Text style={styles.linkText} onPress={() => router.push('/profile')}>Idi na Profil</Text>
+        <Text style={styles.linkText} onPress={() => router.push('/profile')}>
+          Idi na Profil
+        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      {isAnonymous && (
+        <TouchableOpacity
+          style={styles.anonBanner}
+          onPress={() => router.push('/profile')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.anonBannerText}>
+            Koristite anonimnu sesiju. Prijavite se ili kreirajte račun kako biste trajno sačuvali svoje prijave.
+          </Text>
+        </TouchableOpacity>
+      )}
+
       <FlatList
         data={reports}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[Colors.primary]}
+            tintColor={Colors.primary}
+          />
         }
         renderItem={({ item }) => (
           <ReportCard
@@ -97,30 +122,44 @@ export default function ReportsScreen() {
   );
 }
 
-const getStyles = (Colors: any) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  list: {
-    padding: 16,
-    flexGrow: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  linkText: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: 'bold',
-  }
-});
+const getStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: Colors.background,
+    },
+    anonBanner: {
+      backgroundColor: Colors.primary + '18',
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.primary + '40',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    anonBannerText: {
+      color: Colors.text,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    list: {
+      padding: 16,
+      flexGrow: 1,
+    },
+    centerContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+      backgroundColor: Colors.background,
+    },
+    emptyText: {
+      fontSize: 16,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      marginBottom: 10,
+    },
+    linkText: {
+      color: Colors.primary,
+      fontSize: 16,
+      fontWeight: 'bold',
+    },
+  });
