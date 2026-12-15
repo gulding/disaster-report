@@ -21,8 +21,8 @@ export function ReportMap({
     <div className={`w-full ${heightClass} rounded-box overflow-hidden border border-base-300 shadow-sm`}>
       <MapContainer center={BIH_CENTER} zoom={8} className="w-full h-full">
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
         {reports.map((report) => {
@@ -91,8 +91,8 @@ export function LocationPickerMap({ value, onChange }: LocationPickerMapProps) {
     <div className="w-full h-72 rounded-box overflow-hidden border border-base-300">
       <MapContainer center={center} zoom={value ? 13 : 7} className="w-full h-full">
         <TileLayer
-          attribution='&copy; OSM &copy; CARTO'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
         <ClickHandler onPick={onChange} />

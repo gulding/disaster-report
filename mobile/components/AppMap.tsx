@@ -1,11 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
-import MapView, { Marker, Callout, UrlTile } from 'react-native-maps';
+import MapView, { Marker, Callout } from 'react-native-maps';
 import { Categories, type Report } from '../constants/Categories';
 import { useThemeColors } from '../hooks/useThemeColors';
-
-const CARTO_VOYAGER_TILES =
-  'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+import { useTheme } from '../context/ThemeContext';
 
 export interface ReportsMapViewProps {
   reports: Report[];
@@ -19,6 +17,7 @@ export function ReportsMapView({
   style,
 }: ReportsMapViewProps) {
   const Colors = useThemeColors();
+  const { isDark } = useTheme();
 
   const getCategoryColor = (catId: string) => {
     const cat = Categories.find((c) => c.id === catId);
@@ -33,6 +32,11 @@ export function ReportsMapView({
   return (
     <MapView
       style={[styles.fill, style]}
+      mapType="standard"
+      userInterfaceStyle={isDark ? 'dark' : 'light'}
+      showsUserLocation
+      showsMyLocationButton
+      showsCompass
       initialRegion={{
         latitude: 43.9159,
         longitude: 17.6791,
@@ -40,7 +44,6 @@ export function ReportsMapView({
         longitudeDelta: 3.5,
       }}
     >
-      <UrlTile urlTemplate={CARTO_VOYAGER_TILES} maximumZ={19} flipY={false} />
       {reports.map((report) => (
         <Marker
           key={report.id}
@@ -83,19 +86,29 @@ export function SinglePinMapView({
   onCoordinateChange,
   style,
 }: SinglePinMapViewProps) {
+  const { isDark } = useTheme();
+
   return (
     <MapView
       style={[styles.fill, style]}
+      mapType="standard"
+      userInterfaceStyle={isDark ? 'dark' : 'light'}
+      showsUserLocation={draggable}
+      showsMyLocationButton={draggable}
       region={{
         latitude,
         longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        latitudeDelta: 0.0035,
+        longitudeDelta: 0.0035,
       }}
       scrollEnabled={draggable}
       zoomEnabled={draggable}
+      onPress={(e) => {
+        if (draggable && onCoordinateChange) {
+          onCoordinateChange(e.nativeEvent.coordinate);
+        }
+      }}
     >
-      <UrlTile urlTemplate={CARTO_VOYAGER_TILES} maximumZ={19} flipY={false} />
       <Marker
         coordinate={{ latitude, longitude }}
         pinColor={pinColor}

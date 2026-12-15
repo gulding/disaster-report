@@ -18,10 +18,11 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
   const [loading, setLoading] = useState(false);
+  const [refining, setRefining] = useState(false);
+  const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fetchLocation = async () => {
-    setLoading(true);
     setErrorMsg(null);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -31,15 +32,57 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
         return;
       }
 
-      const current = await Location.getCurrentPositionAsync({});
+      // 1. Show last known fix immediately so the map opens fast
+      if (!location) {
+        setLoading(true);
+        const lastKnown = await Location.getLastKnownPositionAsync({
+          maxAge: 60000,
+          requiredAccuracy: 150,
+        });
+        if (lastKnown) {
+          onLocationChange({
+            latitude: lastKnown.coords.latitude,
+            longitude: lastKnown.coords.longitude,
+          });
+          setAccuracyMeters(
+            typeof lastKnown.coords.accuracy === 'number'
+              ? Math.round(lastKnown.coords.accuracy)
+              : null
+          );
+          setLoading(false);
+        }
+      }
+
+      // 2. Refine with high-accuracy GPS fix
+      setRefining(true);
+      let precise: Location.LocationObject;
+      try {
+        precise = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Highest,
+        });
+      } catch {
+        precise = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+      }
+
       onLocationChange({
-        latitude: current.coords.latitude,
-        longitude: current.coords.longitude,
+        latitude: precise.coords.latitude,
+        longitude: precise.coords.longitude,
       });
+      setAccuracyMeters(
+        typeof precise.coords.accuracy === 'number'
+          ? Math.round(precise.coords.accuracy)
+          : null
+      );
     } catch {
-      setErrorMsg('Greška pri dohvaćanju lokacije.');
+      if (!location) {
+        setErrorMsg('Greška pri dohvaćanju GPS lokacije.');
+      }
+    } finally {
+      setLoading(false);
+      setRefining(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -48,20 +91,27 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
     }
   }, []);
 
+  const handleManualPick = (coords: LocationCoords) => {
+    setAccuracyMeters(null);
+    onLocationChange(coords);
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={styles.title}>Lokacija problema</Text>
-        <TouchableOpacity onPress={fetchLocation} disabled={loading}>
-          <Text style={styles.refreshText}>Osvježi GPS</Text>
+        <TouchableOpacity onPress={fetchLocation} disabled={loading || refining}>
+          <Text style={styles.refreshText}>
+            {refining ? 'Preciziranje GPS...' : 'Osvježi GPS'}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {loading && !location ? (
         <View style={styles.mapPlaceholder}>
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={{ marginTop: 10, color: Colors.textSecondary }}>
-            Dohvaćanje GPS lokacije...
+            Dohvaćanje tačne GPS lokacije...
           </Text>
         </View>
       ) : location ? (
@@ -70,11 +120,13 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
             latitude={location.latitude}
             longitude={location.longitude}
             draggable
-            onCoordinateChange={onLocationChange}
+            onCoordinateChange={handleManualPick}
             style={styles.map}
           />
           <Text style={styles.coordText}>
-            Lat: {location.latitude.toFixed(5)}, Lng: {location.longitude.toFixed(5)} (prevucite pin za preciznije)
+            {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
+            {accuracyMeters !== null ? ` (±${accuracyMeters} m)` : ' (ručno označeno)'}
+            {' • '}Dodirnite mapu ili prevucite pin
           </Text>
         </View>
       ) : (
@@ -119,11 +171,11 @@ const getStyles = (Colors: ThemeColors) =>
       borderColor: Colors.border,
     },
     map: {
-      height: 150,
+      height: 220,
       width: '100%',
     },
     mapPlaceholder: {
-      height: 150,
+      height: 220,
       width: '100%',
       backgroundColor: Colors.surfaceAlt,
       borderRadius: 12,
@@ -134,7 +186,7 @@ const getStyles = (Colors: ThemeColors) =>
       fontSize: 12,
       color: Colors.textSecondary,
       textAlign: 'center',
-      padding: 6,
+      padding: 8,
       backgroundColor: Colors.card,
     },
     button: {
