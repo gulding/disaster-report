@@ -7,7 +7,6 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import MapView, { Marker, Callout, UrlTile } from 'react-native-maps';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import {
   Categories,
@@ -16,6 +15,7 @@ import {
 } from '../../constants/Categories';
 import { router, useFocusEffect } from 'expo-router';
 import { fetchPublicReports } from '../../lib/reportsApi';
+import { ReportsMapView } from '../../components/AppMap';
 
 export default function MapScreen() {
   const Colors = useThemeColors();
@@ -49,16 +49,6 @@ export default function MapScreen() {
         : reports.filter((r) => r.kategorija === selectedCategory),
     [reports, selectedCategory]
   );
-
-  const getCategoryColor = (catId: string) => {
-    const cat = Categories.find((c) => c.id === catId);
-    return cat ? cat.color : Colors.primary;
-  };
-
-  const getCategoryIcon = (catId: string) => {
-    const cat = Categories.find((c) => c.id === catId);
-    return cat ? cat.icon : '📌';
-  };
 
   return (
     <View style={styles.container}>
@@ -111,42 +101,11 @@ export default function MapScreen() {
         </View>
       )}
 
-      <MapView
+      <ReportsMapView
+        reports={filteredReports}
+        onSelectReport={(id) => router.push(`/report/${id}`)}
         style={styles.map}
-        initialRegion={{
-          latitude: 43.9159,
-          longitude: 17.6791,
-          latitudeDelta: 3.5,
-          longitudeDelta: 3.5,
-        }}
-      >
-        <UrlTile
-          urlTemplate="https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-          maximumZ={19}
-          flipY={false}
-        />
-        {filteredReports.map((report) => (
-          <Marker
-            key={report.id}
-            coordinate={{ latitude: report.latitude, longitude: report.longitude }}
-            pinColor={getCategoryColor(report.kategorija)}
-          >
-            <Callout onPress={() => router.push(`/report/${report.id}`)}>
-              <View style={styles.callout}>
-                <Text style={styles.calloutTitle}>
-                  {getCategoryIcon(report.kategorija)}{' '}
-                  {Categories.find((c) => c.id === report.kategorija)?.name ||
-                    report.kategorija}
-                </Text>
-                <Text style={styles.calloutDesc} numberOfLines={2}>
-                  {report.opis}
-                </Text>
-                <Text style={styles.calloutLink}>Detalji &gt;</Text>
-              </View>
-            </Callout>
-          </Marker>
-        ))}
-      </MapView>
+      />
     </View>
   );
 }
@@ -215,27 +174,5 @@ const getStyles = (Colors: ThemeColors) =>
       shadowOpacity: 0.2,
       shadowRadius: 4,
       elevation: 4,
-    },
-    callout: {
-      width: 210,
-      padding: 6,
-      backgroundColor: '#FFFFFF',
-    },
-    calloutTitle: {
-      fontWeight: 'bold',
-      fontSize: 14,
-      color: '#111827',
-      marginBottom: 4,
-    },
-    calloutDesc: {
-      fontSize: 12,
-      color: '#4B5563',
-      marginBottom: 8,
-    },
-    calloutLink: {
-      color: '#047857',
-      fontSize: 12,
-      fontWeight: 'bold',
-      textAlign: 'right',
     },
   });

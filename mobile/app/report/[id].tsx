@@ -19,7 +19,7 @@ import {
   type Report,
 } from '../../constants/Categories';
 import StatusBadge from '../../components/StatusBadge';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
+import { SinglePinMapView } from '../../components/AppMap';
 
 const { width } = Dimensions.get('window');
 
@@ -80,27 +80,12 @@ export default function ReportDetailScreen() {
       <Stack.Screen options={{ title: 'Detalji prijave' }} />
 
       <View style={styles.mapContainer}>
-        <MapView
+        <SinglePinMapView
+          latitude={report.latitude}
+          longitude={report.longitude}
+          pinColor={category?.color}
           style={styles.map}
-          initialRegion={{
-            latitude: report.latitude,
-            longitude: report.longitude,
-            latitudeDelta: 0.005,
-            longitudeDelta: 0.005,
-          }}
-          scrollEnabled={false}
-          zoomEnabled={false}
-        >
-          <UrlTile
-            urlTemplate="https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-            maximumZ={19}
-            flipY={false}
-          />
-          <Marker
-            coordinate={{ latitude: report.latitude, longitude: report.longitude }}
-            pinColor={category?.color}
-          />
-        </MapView>
+        />
       </View>
 
       <View style={styles.content}>

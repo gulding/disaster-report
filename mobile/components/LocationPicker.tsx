@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
+import { SinglePinMapView } from './AppMap';
 
 interface LocationCoords {
   latitude: number;
@@ -66,26 +66,13 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
         </View>
       ) : location ? (
         <View style={styles.mapContainer}>
-          <MapView
+          <SinglePinMapView
+            latitude={location.latitude}
+            longitude={location.longitude}
+            draggable
+            onCoordinateChange={onLocationChange}
             style={styles.map}
-            region={{
-              latitude: location.latitude,
-              longitude: location.longitude,
-              latitudeDelta: 0.005,
-              longitudeDelta: 0.005,
-            }}
-          >
-            <UrlTile
-              urlTemplate="https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-              maximumZ={19}
-              flipY={false}
-            />
-            <Marker
-              coordinate={location}
-              draggable
-              onDragEnd={(e) => onLocationChange(e.nativeEvent.coordinate)}
-            />
-          </MapView>
+          />
           <Text style={styles.coordText}>
             Lat: {location.latitude.toFixed(5)}, Lng: {location.longitude.toFixed(5)} (prevucite pin za preciznije)
           </Text>
