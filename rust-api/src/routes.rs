@@ -11,7 +11,7 @@ use crate::rate_limit::SlidingWindowLimiter;
 use crate::supabase::{NewReportRecord, SupabaseClient};
 use axum::extract::{ConnectInfo, Multipart, State};
 use axum::http::HeaderMap;
-use axum::Json;
+use axum::{Extension, Json};
 use reqwest::Client;
 use serde::Serialize;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -53,7 +53,10 @@ pub async fn health() -> Json<HealthResponse> {
     })
 }
 
-fn extract_client_ip(headers: &HeaderMap, connect_info: Option<ConnectInfo<SocketAddr>>) -> IpAddr {
+fn extract_client_ip(
+    headers: &HeaderMap,
+    connect_info: Option<Extension<ConnectInfo<SocketAddr>>>,
+) -> IpAddr {
     if let Some(ip) = headers
         .get("x-forwarded-for")
         .and_then(|v| v.to_str().ok())
@@ -63,7 +66,7 @@ fn extract_client_ip(headers: &HeaderMap, connect_info: Option<ConnectInfo<Socke
     {
         return ip;
     }
-    if let Some(ConnectInfo(addr)) = connect_info {
+    if let Some(Extension(ConnectInfo(addr))) = connect_info {
         return addr.ip();
     }
     IpAddr::V4(Ipv4Addr::LOCALHOST)
@@ -72,7 +75,7 @@ fn extract_client_ip(headers: &HeaderMap, connect_info: Option<ConnectInfo<Socke
 pub async fn create_report(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    connect_info: Option<ConnectInfo<SocketAddr>>,
+    connect_info: Option<Extension<ConnectInfo<SocketAddr>>>,
     mut multipart: Multipart,
 ) -> Result<Json<CreateReportResponse>, ApiError> {
     // 1. IP-level sliding-window rate limit (blocks floods even across fresh anon sessions)
