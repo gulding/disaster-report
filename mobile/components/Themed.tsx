@@ -1,21 +1,22 @@
-/**
- * Learn more about Light and Dark modes:
- * https://docs.expo.io/guides/color-schemes/
- */
-import { Text as DefaultText, View as DefaultView } from 'react-native';
-import { useThemeColors } from '../hooks/useThemeColors';
+import {
+  Text as DefaultText,
+  View as DefaultView,
+  type TextProps as RNTextProps,
+  type ViewProps as RNViewProps,
+} from 'react-native';
+import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
 
 type ThemeProps = {
   lightColor?: string;
   darkColor?: string;
 };
 
-export type TextProps = ThemeProps & DefaultText['props'];
-export type ViewProps = ThemeProps & DefaultView['props'];
+export type TextProps = ThemeProps & RNTextProps;
+export type ViewProps = ThemeProps & RNViewProps;
 
 export function useThemeColor(
   props: { light?: string; dark?: string },
-  colorName: any
+  colorName: keyof Pick<ThemeColors, 'text' | 'background' | 'primary' | 'card' | 'border'>
 ) {
   const Colors = useThemeColors();
   const theme = Colors.background === '#111827' ? 'dark' : 'light';
@@ -23,9 +24,8 @@ export function useThemeColor(
 
   if (colorFromProps) {
     return colorFromProps;
-  } else {
-    return (Colors as any)[colorName];
   }
+  return Colors[colorName];
 }
 
 export function Text(props: TextProps) {

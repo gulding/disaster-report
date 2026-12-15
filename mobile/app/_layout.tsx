@@ -1,6 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { CustomThemeProvider, useTheme } from '../context/ThemeContext';
 import { AuthProvider } from '../context/AuthContext';
 import * as SplashScreen from 'expo-splash-screen';

@@ -6,7 +6,7 @@
 
 | Directory | Stack | Purpose |
 | :--- | :--- | :--- |
-| `mobile/` | React Native, Expo SDK 54, Expo Router 6, TypeScript | Citizen mobile app (Android/iOS) with GPS pin picker, camera/gallery uploads, interactive BiH map, Dark/Light/System themes, and anonymous session support. |
+| `mobile/` | React Native 0.88, Expo SDK 58, Expo Router 58, TypeScript | Citizen mobile app (Android/iOS) with GPS pin picker, camera/gallery uploads, interactive BiH map, Dark/Light/System themes, and anonymous session support. |
 | `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet | Public BiH map & statistics portal, web report submission form, and protected **Admin & Moderation Dashboard** (`/admin`). |
 | `rust-api/` | **Rust**, Axum 0.8, Tokio, `image`, `geo`, `jsonwebtoken` | Optional high-security gateway providing JWKS JWT verification, IP + user sliding-window rate limiting, exact BiH polygon geofencing, magic-byte photo validation + **EXIF metadata stripping**, and BiH authority alert dispatch. |
 | `supabase/` | PostgreSQL, RLS, Triggers, Storage | Versioned SQL migrations (`001`–`003`) enforcing server-side anti-spam cooldowns, RBAC, `status_history` audit trail, privacy-safe `public_reports` view, and single-use `anon_claim_tokens` transfer RPC. |
