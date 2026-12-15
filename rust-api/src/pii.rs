@@ -1,4 +1,4 @@
-/// Pure-Rust, zero-regex Bosnian PII detector (JMBG with Mod-11 checksum + BiH phone numbers).
+//! Pure-Rust, zero-regex Bosnian PII detector (JMBG with Mod-11 checksum + BiH phone numbers).
 
 pub fn is_valid_jmbg(digits: &str) -> bool {
     let bytes = digits.as_bytes();
@@ -74,8 +74,7 @@ fn contains_bih_phone(text: &str) -> bool {
             continue;
         }
         let valid_prefix = std::str::from_utf8(&bytes[cursor..cursor + 2])
-            .map(is_bih_area_prefix)
-            .unwrap_or(false);
+            .is_ok_and(is_bih_area_prefix);
         if !valid_prefix {
             i += 1;
             continue;
@@ -120,9 +119,7 @@ pub fn detect_pii(text: &str) -> Option<&'static str> {
                 i += 1;
             }
             let is_jmbg = (i - start == 13)
-                && std::str::from_utf8(&bytes[start..i])
-                    .map(is_valid_jmbg)
-                    .unwrap_or(false);
+                && std::str::from_utf8(&bytes[start..i]).is_ok_and(is_valid_jmbg);
             if is_jmbg {
                 return Some(
                     "Radi zaštite vaše privatnosti, opis ne smije sadržavati JMBG broj.",

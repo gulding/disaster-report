@@ -4,7 +4,7 @@ use geo::{Contains, Coord, LineString, Point, Polygon};
 /// (longitude, latitude) with a small ~3 km margin along border crossings to prevent GPS jitter
 /// from rejecting legitimate border-town reports (Bihać, Neum, Trebinje, Brčko, Bijeljina).
 fn bih_polygon() -> Polygon<f64> {
-    let coords: Vec<Coord<f64>> = vec![
+    let coords: Vec<Coord<f64>> = [
         // Northwest corner (Velika Kladuša / Una-Sana) -> moving clockwise along Sava river
         (15.72, 44.82),
         (15.76, 45.22),

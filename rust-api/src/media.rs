@@ -48,6 +48,7 @@ pub fn sanitize_image(raw_bytes: &[u8]) -> Result<SanitizedImage, ApiError> {
     }
 
     // 2. Decode with strict memory & dimension limits against image bombs
+    #[allow(clippy::field_reassign_with_default)]
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_INPUT_DIMENSION);
     limits.max_image_height = Some(MAX_INPUT_DIMENSION);
