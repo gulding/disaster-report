@@ -7,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import {
   Categories,
@@ -64,7 +65,13 @@ export default function MapScreen() {
             selectedCategory === 'all' && styles.filterChipActive,
           ]}
           onPress={() => setSelectedCategory('all')}
+          activeOpacity={0.85}
         >
+          <Ionicons
+            name="layers-outline"
+            size={14}
+            color={selectedCategory === 'all' ? Colors.primaryText : Colors.primary}
+          />
           <Text
             style={[
               styles.filterText,
@@ -74,30 +81,40 @@ export default function MapScreen() {
             Sve ({reports.length})
           </Text>
         </TouchableOpacity>
-        {Categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            style={[
-              styles.filterChip,
-              selectedCategory === cat.id && styles.filterChipActive,
-            ]}
-            onPress={() => setSelectedCategory(cat.id)}
-          >
-            <Text
+
+        {Categories.map((cat) => {
+          const active = selectedCategory === cat.id;
+          return (
+            <TouchableOpacity
+              key={cat.id}
               style={[
-                styles.filterText,
-                selectedCategory === cat.id && styles.filterTextActive,
+                styles.filterChip,
+                active && styles.filterChipActive,
               ]}
+              onPress={() => setSelectedCategory(cat.id)}
+              activeOpacity={0.85}
             >
-              {cat.icon} {cat.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Ionicons
+                name={cat.ionicon}
+                size={14}
+                color={active ? Colors.primaryText : cat.color}
+              />
+              <Text
+                style={[
+                  styles.filterText,
+                  active && styles.filterTextActive,
+                ]}
+              >
+                {cat.shortName}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
       {loading && (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="small" color={Colors.primary} />
         </View>
       )}
 
@@ -118,29 +135,32 @@ const getStyles = (Colors: ThemeColors) =>
     },
     filterBar: {
       position: 'absolute',
-      top: 10,
+      top: 12,
       left: 0,
       right: 0,
       zIndex: 2,
-      maxHeight: 44,
+      maxHeight: 46,
     },
     filterContent: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       gap: 8,
       alignItems: 'center',
     },
     filterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
       backgroundColor: Colors.card,
       borderColor: Colors.border,
       borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
       borderRadius: 999,
-      elevation: 3,
+      elevation: 4,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.15,
-      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
     },
     filterChipActive: {
       backgroundColor: Colors.primary,
@@ -149,10 +169,10 @@ const getStyles = (Colors: ThemeColors) =>
     filterText: {
       color: Colors.text,
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '700',
     },
     filterTextActive: {
-      color: '#FFFFFF',
+      color: Colors.primaryText,
     },
     map: {
       width: '100%',
@@ -160,18 +180,18 @@ const getStyles = (Colors: ThemeColors) =>
     },
     loadingContainer: {
       position: 'absolute',
-      top: 64,
+      top: 66,
       left: '50%',
-      marginLeft: -24,
+      marginLeft: -20,
       zIndex: 1,
       backgroundColor: Colors.card,
       padding: 10,
-      borderRadius: 24,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: Colors.border,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.2,
+      shadowOpacity: 0.16,
       shadowRadius: 4,
       elevation: 4,
     },

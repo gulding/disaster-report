@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -32,8 +33,6 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      // Issue a single-use cryptographic claim token while still in the anonymous session
-      // so the server can cryptographically verify ownership after login.
       const claimToken = await createAnonClaimToken();
 
       const { error } = await supabase.auth.signInWithPassword({
@@ -63,43 +62,52 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Prijava</Text>
+      <View style={styles.card}>
+        <View style={styles.iconCircle}>
+          <Ionicons name="log-in-outline" size={28} color={Colors.primary} />
+        </View>
+        <Text style={styles.title}>Dobrodošli nazad</Text>
+        <Text style={styles.subtitle}>
+          Prijavite se na svoj račun kako biste pratili sve prijave.
+        </Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        placeholderTextColor={Colors.textSecondary}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-      />
+        <TextInput
+          style={styles.input}
+          placeholder="Email adresa"
+          placeholderTextColor={Colors.textSecondary}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+        />
 
-      <TextInput
-        style={styles.input}
-        placeholder="Lozinka"
-        placeholderTextColor={Colors.textSecondary}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+        <TextInput
+          style={styles.input}
+          placeholder="Lozinka"
+          placeholderTextColor={Colors.textSecondary}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
 
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleLogin}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="white" />
-        ) : (
-          <Text style={styles.buttonText}>Prijavi se</Text>
-        )}
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.button, loading && styles.buttonDisabled]}
+          onPress={handleLogin}
+          disabled={loading}
+          activeOpacity={0.85}
+        >
+          {loading ? (
+            <ActivityIndicator color={Colors.primaryText} />
+          ) : (
+            <Text style={styles.buttonText}>Prijavi se</Text>
+          )}
+        </TouchableOpacity>
 
-      <TouchableOpacity style={styles.linkButton} onPress={() => router.push('/register')}>
-        <Text style={styles.linkText}>Nemate račun? Registrujte se</Text>
-      </TouchableOpacity>
+        <TouchableOpacity style={styles.linkButton} onPress={() => router.replace('/register')}>
+          <Text style={styles.linkText}>Nemate račun? Registrujte se</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -112,44 +120,73 @@ const getStyles = (Colors: ThemeColors) =>
       padding: 20,
       justifyContent: 'center',
     },
+    card: {
+      backgroundColor: Colors.card,
+      borderRadius: 26,
+      padding: 24,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      shadowColor: '#0B1F18',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.08,
+      shadowRadius: 14,
+      elevation: 3,
+    },
+    iconCircle: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: Colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      alignSelf: 'center',
+      marginBottom: 14,
+    },
     title: {
-      fontSize: 28,
-      fontWeight: 'bold',
+      fontSize: 24,
+      fontWeight: '800',
       color: Colors.text,
-      marginBottom: 30,
       textAlign: 'center',
     },
+    subtitle: {
+      fontSize: 13,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      marginTop: 6,
+      marginBottom: 24,
+    },
     input: {
-      backgroundColor: Colors.card,
+      backgroundColor: Colors.background,
       color: Colors.text,
       borderWidth: 1,
       borderColor: Colors.border,
-      padding: 16,
-      borderRadius: 8,
-      marginBottom: 16,
-      fontSize: 16,
+      padding: 15,
+      borderRadius: 16,
+      marginBottom: 14,
+      fontSize: 15,
     },
     button: {
       backgroundColor: Colors.primary,
       padding: 16,
-      borderRadius: 8,
+      borderRadius: 16,
       alignItems: 'center',
-      marginTop: 10,
+      marginTop: 6,
     },
     buttonDisabled: {
       opacity: 0.7,
     },
     buttonText: {
-      color: 'white',
-      fontSize: 18,
-      fontWeight: 'bold',
+      color: Colors.primaryText,
+      fontSize: 16,
+      fontWeight: '800',
     },
     linkButton: {
-      marginTop: 20,
+      marginTop: 18,
       alignItems: 'center',
     },
     linkText: {
       color: Colors.primary,
-      fontSize: 16,
+      fontSize: 14,
+      fontWeight: '700',
     },
   });

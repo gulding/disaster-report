@@ -4,7 +4,7 @@
   themes: bih-light --default, bih-dark --prefersdark;
 }
 
-/* Custom DaisyUI 5 themes synchronized with mobile/constants/Colors.ts */
+/* Option 4: Bento Civic Soft — Custom DaisyUI 5 themes synchronized with mobile/constants/Colors.ts */
 @plugin "daisyui/theme" {
   name: "bih-light";
   default: true;
@@ -12,31 +12,31 @@
   color-scheme: "light";
 
   --color-base-100: #ffffff;
-  --color-base-200: #f3f4f6;
-  --color-base-300: #e5e7eb;
-  --color-base-content: #111827;
+  --color-base-200: #f1f7f5;
+  --color-base-300: #cfe3dc;
+  --color-base-content: #132a22;
 
-  --color-primary: #047857;
+  --color-primary: #0d9488;
   --color-primary-content: #ffffff;
-  --color-secondary: #059669;
+  --color-secondary: #0f766e;
   --color-secondary-content: #ffffff;
-  --color-accent: #0ea5e9;
+  --color-accent: #f97316;
   --color-accent-content: #ffffff;
-  --color-neutral: #1f2937;
-  --color-neutral-content: #f9fafb;
+  --color-neutral: #132a22;
+  --color-neutral-content: #ecfdf5;
 
-  --color-info: #2563eb;
+  --color-info: #0284c7;
   --color-info-content: #ffffff;
-  --color-success: #059669;
+  --color-success: #0d9488;
   --color-success-content: #ffffff;
   --color-warning: #d97706;
   --color-warning-content: #ffffff;
-  --color-error: #dc2626;
+  --color-error: #e11d48;
   --color-error-content: #ffffff;
 
-  --radius-selector: 0.75rem;
-  --radius-field: 0.5rem;
-  --radius-box: 1rem;
+  --radius-selector: 1rem;
+  --radius-field: 0.9rem;
+  --radius-box: 1.5rem;
   --border: 1px;
   --depth: 1;
   --noise: 0;
@@ -48,32 +48,32 @@
   prefersdark: true;
   color-scheme: "dark";
 
-  --color-base-100: #1f2937;
-  --color-base-200: #111827;
-  --color-base-300: #374151;
-  --color-base-content: #f9fafb;
+  --color-base-100: #14221e;
+  --color-base-200: #0c1513;
+  --color-base-300: #27423b;
+  --color-base-content: #ecfdf5;
 
-  --color-primary: #10b981;
-  --color-primary-content: #052e16;
-  --color-secondary: #059669;
-  --color-secondary-content: #ecfdf5;
-  --color-accent: #38bdf8;
-  --color-accent-content: #082f49;
-  --color-neutral: #111827;
-  --color-neutral-content: #f9fafb;
+  --color-primary: #2dd4bf;
+  --color-primary-content: #042f2e;
+  --color-secondary: #14b8a6;
+  --color-secondary-content: #042f2e;
+  --color-accent: #fb923c;
+  --color-accent-content: #2b1202;
+  --color-neutral: #0c1513;
+  --color-neutral-content: #ecfdf5;
 
-  --color-info: #60a5fa;
-  --color-info-content: #0c192c;
-  --color-success: #34d399;
-  --color-success-content: #052e16;
+  --color-info: #38bdf8;
+  --color-info-content: #082f49;
+  --color-success: #2dd4bf;
+  --color-success-content: #042f2e;
   --color-warning: #fbbf24;
   --color-warning-content: #291802;
-  --color-error: #f87171;
+  --color-error: #fb7185;
   --color-error-content: #2b0707;
 
-  --radius-selector: 0.75rem;
-  --radius-field: 0.5rem;
-  --radius-box: 1rem;
+  --radius-selector: 1rem;
+  --radius-field: 0.9rem;
+  --radius-box: 1.5rem;
   --border: 1px;
   --depth: 1;
   --noise: 0;

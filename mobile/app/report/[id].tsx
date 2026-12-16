@@ -9,11 +9,12 @@ import {
   Dimensions,
 } from 'react-native';
 import { useLocalSearchParams, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
 import { fetchReportById, fetchReportHistory } from '../../lib/reportsApi';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import {
-  Categories,
+  getCategory,
   ModerationLabels,
   Priorities,
   Statuses,
@@ -22,6 +23,8 @@ import {
   type StatusHistoryEntry,
 } from '../../constants/Categories';
 import StatusBadge from '../../components/StatusBadge';
+import StatusStepper from '../../components/StatusStepper';
+import CategoryIcon from '../../components/CategoryIcon';
 import { SinglePinMapView } from '../../components/AppMap';
 
 const { width } = Dimensions.get('window');
@@ -88,12 +91,12 @@ export default function ReportDetailScreen() {
     );
   }
 
-  const category = Categories.find((c) => c.id === report.kategorija);
+  const category = getCategory(report.kategorija);
   const priority = Priorities.find((p) => p.id === report.prioritet);
   const dateStr = new Date(report.created_at).toLocaleString('bs-BA');
   const modStatus = report.moderation_status;
   const institutionName =
-    report.nadlezna_institucija || category?.institution || 'Nadležna općinska služba';
+    report.nadlezna_institucija || category.institution || 'Nadležna općinska služba';
 
   return (
     <ScrollView style={styles.container}>
@@ -103,26 +106,36 @@ export default function ReportDetailScreen() {
         <SinglePinMapView
           latitude={report.latitude}
           longitude={report.longitude}
-          pinColor={category?.color}
+          pinColor={category.color}
           style={styles.map}
         />
       </View>
 
-      <View style={styles.content}>
+      <View style={styles.sheet}>
         <View style={styles.header}>
-          <Text style={styles.categoryIcon}>{category?.icon}</Text>
-          <Text style={[styles.categoryName, { color: category?.color || Colors.text }]}>
-            {category?.name || report.kategorija}
-          </Text>
+          <CategoryIcon categoryId={report.kategorija} size="lg" />
+          <View style={styles.headerCol}>
+            <Text style={styles.categoryName}>{category.name}</Text>
+            <Text style={styles.dateText}>
+              {dateStr} • {report.latitude.toFixed(4)}, {report.longitude.toFixed(4)}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.metaRow}>
           <StatusBadge status={report.status} />
-          <View style={styles.priorityBadge}>
-            <Text style={styles.priorityText}>
-              {priority?.label || report.prioritet}
-            </Text>
-          </View>
+          {priority && (
+            <View
+              style={[
+                styles.priorityBadge,
+                { backgroundColor: priority.color + '1D' },
+              ]}
+            >
+              <Text style={[styles.priorityText, { color: priority.color }]}>
+                Prioritet: {priority.label}
+              </Text>
+            </View>
+          )}
           {modStatus && modStatus !== 'approved' && (
             <View
               style={[
@@ -142,24 +155,31 @@ export default function ReportDetailScreen() {
           )}
         </View>
 
-        <Text style={styles.dateText}>
-          Prijavljeno: {dateStr} • {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
-        </Text>
-
-        <View style={styles.institutionCard}>
-          <Text style={styles.institutionLabel}>Nadležna institucija</Text>
-          <Text style={styles.institutionValue}>{institutionName}</Text>
+        {/* Horizontal 3-Step Bento Progress Bar */}
+        <View style={styles.sectionBlock}>
+          <StatusStepper status={report.status} />
         </View>
 
-        <View style={styles.divider} />
+        {/* Responsible Institution Bento Tile */}
+        <View style={styles.institutionCard}>
+          <View style={styles.instIcon}>
+            <Ionicons name="business-outline" size={20} color={Colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.institutionLabel}>Nadležna institucija</Text>
+            <Text style={styles.institutionValue}>{institutionName}</Text>
+          </View>
+        </View>
 
-        <Text style={styles.sectionTitle}>Opis</Text>
-        <Text style={styles.description}>{report.opis}</Text>
+        {/* Description Bento Tile */}
+        <View style={styles.infoCard}>
+          <Text style={styles.sectionTitle}>Opis problema</Text>
+          <Text style={styles.description}>{report.opis}</Text>
+        </View>
 
         {report.photos && report.photos.length > 0 && (
-          <>
-            <View style={styles.divider} />
-            <Text style={styles.sectionTitle}>Fotografije</Text>
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionTitle}>Fotografije ({report.photos.length})</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -178,12 +198,11 @@ export default function ReportDetailScreen() {
                 );
               })}
             </ScrollView>
-          </>
+          </View>
         )}
 
         {history.length > 0 && (
-          <>
-            <View style={styles.divider} />
+          <View style={styles.infoCard}>
             <Text style={styles.sectionTitle}>Historija statusa</Text>
             <View style={styles.timeline}>
               {history.map((entry, idx) => (
@@ -206,7 +225,7 @@ export default function ReportDetailScreen() {
                 </View>
               ))}
             </View>
-          </>
+          </View>
         )}
       </View>
     </ScrollView>
@@ -229,9 +248,10 @@ const getStyles = (Colors: ThemeColors) =>
     notFoundText: {
       color: Colors.text,
       fontSize: 16,
+      fontWeight: '600',
     },
     mapContainer: {
-      height: 220,
+      height: 230,
       width: '100%',
     },
     map: {
@@ -241,103 +261,117 @@ const getStyles = (Colors: ThemeColors) =>
       bottom: 0,
       left: 0,
     },
-    content: {
-      padding: 16,
-      paddingBottom: 32,
-      backgroundColor: Colors.card,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      marginTop: -20,
+    sheet: {
+      padding: 18,
+      paddingBottom: 38,
+      backgroundColor: Colors.background,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      marginTop: -24,
+      gap: 14,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 16,
+      gap: 12,
     },
-    categoryIcon: {
-      fontSize: 28,
-      marginRight: 10,
+    headerCol: {
+      flex: 1,
     },
     categoryName: {
-      fontSize: 22,
-      fontWeight: 'bold',
+      fontSize: 21,
+      fontWeight: '900',
+      color: Colors.text,
+      letterSpacing: -0.3,
+    },
+    dateText: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      marginTop: 3,
     },
     metaRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
-      marginBottom: 10,
-      gap: 10,
+      gap: 8,
     },
     priorityBadge: {
-      backgroundColor: Colors.surfaceAlt,
       paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
+      paddingVertical: 5,
+      borderRadius: 999,
     },
     priorityText: {
       fontSize: 12,
-      fontWeight: 'bold',
-      color: Colors.textSecondary,
+      fontWeight: '700',
     },
     moderationBadge: {
       paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
+      paddingVertical: 5,
+      borderRadius: 999,
     },
     moderationText: {
       fontSize: 12,
-      fontWeight: 'bold',
+      fontWeight: '700',
     },
-    dateText: {
-      fontSize: 12,
-      color: Colors.textSecondary,
-      marginBottom: 12,
+    sectionBlock: {
+      gap: 8,
     },
     institutionCard: {
-      backgroundColor: Colors.background,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: Colors.card,
       borderWidth: 1,
       borderColor: Colors.border,
-      borderRadius: 10,
-      padding: 12,
+      borderRadius: 20,
+      padding: 14,
+    },
+    instIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: Colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     institutionLabel: {
       fontSize: 11,
       fontWeight: '700',
       textTransform: 'uppercase',
       color: Colors.textSecondary,
-      marginBottom: 3,
+      marginBottom: 2,
     },
     institutionValue: {
       fontSize: 14,
-      fontWeight: '600',
+      fontWeight: '700',
       color: Colors.text,
     },
-    divider: {
-      height: 1,
-      backgroundColor: Colors.border,
-      marginVertical: 16,
+    infoCard: {
+      backgroundColor: Colors.card,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 22,
+      padding: 16,
     },
     sectionTitle: {
-      fontSize: 18,
-      fontWeight: 'bold',
+      fontSize: 15,
+      fontWeight: '800',
       color: Colors.text,
       marginBottom: 8,
     },
     description: {
-      fontSize: 16,
+      fontSize: 15,
       color: Colors.text,
-      lineHeight: 24,
+      lineHeight: 23,
     },
     photoScroll: {
       flexDirection: 'row',
-      marginTop: 10,
     },
     photo: {
-      width: width * 0.7,
-      height: 200,
-      borderRadius: 12,
-      marginRight: 10,
+      width: width * 0.72,
+      height: 210,
+      borderRadius: 20,
+      marginRight: 12,
     },
     timeline: {
       marginTop: 4,
@@ -369,12 +403,12 @@ const getStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.background,
       borderWidth: 1,
       borderColor: Colors.border,
-      borderRadius: 10,
-      padding: 10,
+      borderRadius: 16,
+      padding: 12,
     },
     timelineTransition: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '800',
       color: Colors.text,
     },
     timelineDate: {

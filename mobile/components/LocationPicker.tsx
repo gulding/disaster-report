@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import * as Location from 'expo-location';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
 import { SinglePinMapView } from './AppMap';
 
@@ -32,7 +33,6 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
         return;
       }
 
-      // 1. Show last known fix immediately so the map opens fast
       if (!location) {
         setLoading(true);
         const lastKnown = await Location.getLastKnownPositionAsync({
@@ -53,7 +53,6 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
         }
       }
 
-      // 2. Refine with high-accuracy GPS fix
       setRefining(true);
       let precise: Location.LocationObject;
       try {
@@ -99,10 +98,18 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Lokacija problema</Text>
-        <TouchableOpacity onPress={fetchLocation} disabled={loading || refining}>
+        <View style={styles.titleRow}>
+          <Ionicons name="location" size={18} color={Colors.primary} />
+          <Text style={styles.title}>Lokacija problema</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.refreshPill}
+          onPress={fetchLocation}
+          disabled={loading || refining}
+        >
+          <Ionicons name="locate" size={14} color={Colors.primary} />
           <Text style={styles.refreshText}>
-            {refining ? 'Preciziranje GPS...' : 'Osvježi GPS'}
+            {refining ? 'Preciziranje...' : 'Osvježi GPS'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -110,7 +117,7 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
       {loading && !location ? (
         <View style={styles.mapPlaceholder}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={{ marginTop: 10, color: Colors.textSecondary }}>
+          <Text style={{ marginTop: 10, color: Colors.textSecondary, fontSize: 13 }}>
             Dohvaćanje tačne GPS lokacije...
           </Text>
         </View>
@@ -123,15 +130,17 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
             onCoordinateChange={handleManualPick}
             style={styles.map}
           />
-          <Text style={styles.coordText}>
-            {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
-            {accuracyMeters !== null ? ` (±${accuracyMeters} m)` : ' (ručno označeno)'}
-            {' • '}Dodirnite mapu ili prevucite pin
-          </Text>
+          <View style={styles.coordBar}>
+            <Text style={styles.coordText}>
+              {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
+              {accuracyMeters !== null ? ` (±${accuracyMeters} m)` : ' • ručno'}
+            </Text>
+            <Text style={styles.hintText}>Dodirnite mapu ili prevucite pin</Text>
+          </View>
         </View>
       ) : (
         <View style={styles.mapPlaceholder}>
-          <Text style={{ color: Colors.error, marginBottom: 10 }}>
+          <Text style={{ color: Colors.error, marginBottom: 10, fontSize: 13 }}>
             {errorMsg || 'Lokacija nije dostupna'}
           </Text>
           <TouchableOpacity style={styles.button} onPress={fetchLocation}>
@@ -146,7 +155,7 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
 const getStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      marginVertical: 10,
+      marginBottom: 4,
     },
     headerRow: {
       flexDirection: 'row',
@@ -154,18 +163,32 @@ const getStyles = (Colors: ThemeColors) =>
       alignItems: 'center',
       marginBottom: 10,
     },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     title: {
-      fontSize: 16,
-      fontWeight: 'bold',
+      fontSize: 15,
+      fontWeight: '700',
       color: Colors.text,
     },
+    refreshPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: Colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
     refreshText: {
-      fontSize: 13,
-      fontWeight: '600',
+      fontSize: 12,
+      fontWeight: '700',
       color: Colors.primary,
     },
     mapContainer: {
-      borderRadius: 12,
+      borderRadius: 18,
       overflow: 'hidden',
       borderWidth: 1,
       borderColor: Colors.border,
@@ -178,24 +201,37 @@ const getStyles = (Colors: ThemeColors) =>
       height: 220,
       width: '100%',
       backgroundColor: Colors.surfaceAlt,
-      borderRadius: 12,
+      borderRadius: 18,
       justifyContent: 'center',
       alignItems: 'center',
     },
+    coordBar: {
+      backgroundColor: Colors.surfaceAlt,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 4,
+    },
     coordText: {
       fontSize: 12,
+      fontWeight: '700',
+      color: Colors.text,
+    },
+    hintText: {
+      fontSize: 11,
       color: Colors.textSecondary,
-      textAlign: 'center',
-      padding: 8,
-      backgroundColor: Colors.card,
     },
     button: {
       backgroundColor: Colors.primary,
-      padding: 10,
-      borderRadius: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 14,
     },
     buttonText: {
-      color: 'white',
+      color: Colors.primaryText,
       fontWeight: 'bold',
     },
   });

@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme, type ThemeType } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { router } from 'expo-router';
+
+const THEME_OPTIONS: { id: ThemeType; label: string; icon: 'sunny-outline' | 'moon-outline' | 'phone-portrait-outline' }[] = [
+  { id: 'light', label: 'Svijetli', icon: 'sunny-outline' },
+  { id: 'dark', label: 'Tamni', icon: 'moon-outline' },
+  { id: 'system', label: 'Sistem', icon: 'phone-portrait-outline' },
+];
 
 export default function ProfileScreen() {
   const Colors = useThemeColors();
@@ -22,33 +29,38 @@ export default function ProfileScreen() {
   };
 
   const renderThemeSelector = () => (
-    <View style={styles.themeSection}>
-      <Text style={styles.themeTitle}>Izgled Aplikacije</Text>
+    <View style={styles.bentoCard}>
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.iconBox}>
+          <Ionicons name="color-palette-outline" size={20} color={Colors.primary} />
+        </View>
+        <View>
+          <Text style={styles.cardTitle}>Izgled aplikacije</Text>
+          <Text style={styles.cardSub}>Bento Civic Soft tema</Text>
+        </View>
+      </View>
+
       <View style={styles.themeOptions}>
-        <TouchableOpacity
-          style={[styles.themeBtn, theme === 'light' && styles.themeBtnActive]}
-          onPress={() => setTheme('light')}
-        >
-          <Text style={[styles.themeBtnText, theme === 'light' && styles.themeBtnTextActive]}>
-            Svijetli
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.themeBtn, theme === 'dark' && styles.themeBtnActive]}
-          onPress={() => setTheme('dark')}
-        >
-          <Text style={[styles.themeBtnText, theme === 'dark' && styles.themeBtnTextActive]}>
-            Tamni
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.themeBtn, theme === 'system' && styles.themeBtnActive]}
-          onPress={() => setTheme('system')}
-        >
-          <Text style={[styles.themeBtnText, theme === 'system' && styles.themeBtnTextActive]}>
-            Sistem
-          </Text>
-        </TouchableOpacity>
+        {THEME_OPTIONS.map((opt) => {
+          const active = theme === opt.id;
+          return (
+            <TouchableOpacity
+              key={opt.id}
+              style={[styles.themeBtn, active && styles.themeBtnActive]}
+              onPress={() => setTheme(opt.id)}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name={opt.icon}
+                size={16}
+                color={active ? Colors.primary : Colors.textSecondary}
+              />
+              <Text style={[styles.themeBtnText, active && styles.themeBtnTextActive]}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -61,60 +73,76 @@ export default function ProfileScreen() {
     );
   }
 
-  if (isAnonymous) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.authContainer}>
-          <Text style={styles.title}>Prijavite se</Text>
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {isAnonymous ? (
+        <View style={styles.bentoCard}>
+          <View style={styles.heroIconWrap}>
+            <Ionicons name="person-add" size={30} color={Colors.primary} />
+          </View>
+          <Text style={styles.title}>Vaš građanski profil</Text>
           <Text style={styles.subtitle}>
-            Kreirajte račun ili se prijavite kako biste trajno sačuvali prijave i pratili njihov status sa bilo kojeg uređaja.
+            Kreirajte račun ili se prijavite da trajno sačuvate prijave i pratite njihov status sa bilo kojeg uređaja.
           </Text>
 
-          <TouchableOpacity style={styles.primaryButton} onPress={() => router.push('/login')}>
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => router.push('/login')}
+            activeOpacity={0.85}
+          >
             <Text style={styles.primaryButtonText}>Prijava</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.secondaryButton} onPress={() => router.push('/register')}>
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() => router.push('/register')}
+            activeOpacity={0.85}
+          >
             <Text style={styles.secondaryButtonText}>Registracija</Text>
           </TouchableOpacity>
 
-          <View style={styles.divider} />
-
-          <Text style={styles.infoText}>
-            Napomena: Prijave poslane anonimno sa ovog uređaja automatski se prenose na vaš račun kada se registrujete ili prijavite.
-          </Text>
+          <View style={styles.infoBox}>
+            <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
+            <Text style={styles.infoText}>
+              Anonimne prijave sa ovog uređaja automatski se prenose na vaš račun pri prijavi ili registraciji.
+            </Text>
+          </View>
         </View>
+      ) : (
+        <View style={styles.bentoCard}>
+          <View style={styles.profileHeader}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {(user?.email?.charAt(0) || 'K').toUpperCase()}
+              </Text>
+            </View>
+            <Text style={styles.email}>{user?.email}</Text>
+            <View style={styles.verifiedPill}>
+              <Ionicons name="checkmark-circle" size={14} color={Colors.primary} />
+              <Text style={styles.verifiedText}>Registrovan građanski račun</Text>
+            </View>
+          </View>
 
-        {renderThemeSelector()}
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {(user?.email?.charAt(0) || 'K').toUpperCase()}
-          </Text>
+          <TouchableOpacity
+            style={[styles.logoutButton, loggingOut && styles.disabledButton]}
+            onPress={handleLogout}
+            disabled={loggingOut}
+            activeOpacity={0.85}
+          >
+            {loggingOut ? (
+              <ActivityIndicator color={Colors.error} />
+            ) : (
+              <View style={styles.logoutInner}>
+                <Ionicons name="log-out-outline" size={18} color={Colors.error} />
+                <Text style={styles.logoutText}>Odjavi se</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
-        <Text style={styles.email}>{user?.email}</Text>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.logoutButton, loggingOut && styles.disabledButton]}
-        onPress={handleLogout}
-        disabled={loggingOut}
-      >
-        {loggingOut ? (
-          <ActivityIndicator color={Colors.error} />
-        ) : (
-          <Text style={styles.logoutText}>Odjavi se</Text>
-        )}
-      </TouchableOpacity>
+      )}
 
       {renderThemeSelector()}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -123,7 +151,11 @@ const getStyles = (Colors: ThemeColors) =>
     container: {
       flex: 1,
       backgroundColor: Colors.background,
+    },
+    content: {
       padding: 16,
+      gap: 16,
+      paddingBottom: 32,
     },
     centerContainer: {
       flex: 1,
@@ -131,22 +163,31 @@ const getStyles = (Colors: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: Colors.background,
     },
-    authContainer: {
+    bentoCard: {
       backgroundColor: Colors.card,
-      borderRadius: 12,
-      padding: 24,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-      marginTop: 20,
+      borderRadius: 24,
+      padding: 20,
       borderWidth: 1,
       borderColor: Colors.border,
+      shadowColor: '#0B1F18',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    heroIconWrap: {
+      width: 60,
+      height: 60,
+      borderRadius: 20,
+      backgroundColor: Colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      alignSelf: 'center',
+      marginBottom: 14,
     },
     title: {
-      fontSize: 24,
-      fontWeight: 'bold',
+      fontSize: 22,
+      fontWeight: '800',
       color: Colors.text,
       marginBottom: 8,
       textAlign: 'center',
@@ -154,142 +195,160 @@ const getStyles = (Colors: ThemeColors) =>
     subtitle: {
       fontSize: 14,
       color: Colors.textSecondary,
-      marginBottom: 24,
+      marginBottom: 22,
       textAlign: 'center',
+      lineHeight: 20,
     },
     primaryButton: {
       backgroundColor: Colors.primary,
-      padding: 16,
-      borderRadius: 8,
+      paddingVertical: 15,
+      borderRadius: 16,
       alignItems: 'center',
-      marginBottom: 12,
+      marginBottom: 10,
     },
     primaryButtonText: {
-      color: 'white',
+      color: Colors.primaryText,
       fontSize: 16,
-      fontWeight: 'bold',
+      fontWeight: '800',
     },
     secondaryButton: {
-      backgroundColor: 'transparent',
-      padding: 16,
-      borderRadius: 8,
+      backgroundColor: Colors.primarySoft,
+      paddingVertical: 15,
+      borderRadius: 16,
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: Colors.primary,
     },
     secondaryButtonText: {
       color: Colors.primary,
       fontSize: 16,
-      fontWeight: 'bold',
+      fontWeight: '800',
     },
-    divider: {
-      height: 1,
-      backgroundColor: Colors.border,
-      marginVertical: 20,
+    infoBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      marginTop: 18,
+      backgroundColor: Colors.background,
+      borderRadius: 14,
+      padding: 12,
     },
     infoText: {
+      flex: 1,
       fontSize: 12,
       color: Colors.textSecondary,
-      textAlign: 'center',
-      fontStyle: 'italic',
+      lineHeight: 17,
     },
-    profileCard: {
-      backgroundColor: Colors.card,
-      borderRadius: 12,
-      padding: 24,
+    profileHeader: {
       alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-      marginTop: 20,
-      borderWidth: 1,
-      borderColor: Colors.border,
+      paddingVertical: 8,
     },
     avatar: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
+      width: 78,
+      height: 78,
+      borderRadius: 28,
       backgroundColor: Colors.primary,
       justifyContent: 'center',
       alignItems: 'center',
-      marginBottom: 16,
+      marginBottom: 14,
     },
     avatarText: {
-      color: 'white',
+      color: Colors.primaryText,
       fontSize: 32,
-      fontWeight: 'bold',
+      fontWeight: '900',
     },
     email: {
       fontSize: 18,
-      fontWeight: 'bold',
+      fontWeight: '800',
       color: Colors.text,
     },
-    logoutButton: {
-      marginTop: 24,
-      padding: 16,
-      backgroundColor: Colors.card,
-      borderRadius: 8,
+    verifiedPill: {
+      flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: Colors.error,
+      gap: 5,
+      backgroundColor: Colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 999,
+      marginTop: 8,
+    },
+    verifiedText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.primary,
+    },
+    logoutButton: {
+      marginTop: 20,
+      paddingVertical: 14,
+      backgroundColor: Colors.errorSoft,
+      borderRadius: 16,
+      alignItems: 'center',
+    },
+    logoutInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
     },
     disabledButton: {
       opacity: 0.6,
     },
     logoutText: {
       color: Colors.error,
-      fontSize: 16,
-      fontWeight: 'bold',
+      fontSize: 15,
+      fontWeight: '800',
     },
-    themeSection: {
-      marginTop: 32,
-      backgroundColor: Colors.card,
-      borderRadius: 12,
-      padding: 20,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-      borderWidth: 1,
-      borderColor: Colors.border,
-    },
-    themeTitle: {
-      fontSize: 16,
-      fontWeight: 'bold',
-      color: Colors.text,
+    cardHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
       marginBottom: 16,
+    },
+    iconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: Colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: Colors.text,
+    },
+    cardSub: {
+      fontSize: 12,
+      color: Colors.textSecondary,
     },
     themeOptions: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
+      gap: 6,
       backgroundColor: Colors.background,
-      borderRadius: 8,
-      padding: 4,
+      borderRadius: 16,
+      padding: 5,
     },
     themeBtn: {
       flex: 1,
-      paddingVertical: 10,
+      flexDirection: 'row',
+      justifyContent: 'center',
       alignItems: 'center',
-      borderRadius: 6,
+      gap: 6,
+      paddingVertical: 11,
+      borderRadius: 12,
     },
     themeBtnActive: {
       backgroundColor: Colors.card,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
-      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
       elevation: 2,
     },
     themeBtnText: {
-      fontSize: 14,
+      fontSize: 13,
       color: Colors.textSecondary,
-      fontWeight: '500',
+      fontWeight: '600',
     },
     themeBtnTextActive: {
       color: Colors.primary,
-      fontWeight: 'bold',
+      fontWeight: '800',
     },
   });

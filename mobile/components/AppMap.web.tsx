@@ -7,8 +7,10 @@ import {
   TouchableOpacity,
   type ViewStyle,
 } from 'react-native';
-import { Categories, type Report } from '../constants/Categories';
+import { getCategory, type Report } from '../constants/Categories';
 import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
+import CategoryIcon from './CategoryIcon';
+import StatusBadge from './StatusBadge';
 
 export interface ReportsMapViewProps {
   reports: Report[];
@@ -16,10 +18,6 @@ export interface ReportsMapViewProps {
   style?: ViewStyle;
 }
 
-/**
- * Web fallback for `react-native-maps` (which uses native Fabric components unsupported on web).
- * Renders an OpenStreetMap overview of BiH plus clickable report markers list.
- */
 export function ReportsMapView({
   reports,
   onSelectReport,
@@ -49,21 +47,23 @@ export function ReportsMapView({
 
       <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent}>
         {reports.map((report) => {
-          const cat = Categories.find((c) => c.id === report.kategorija);
+          const cat = getCategory(report.kategorija);
           return (
             <TouchableOpacity
               key={report.id}
               style={styles.itemCard}
               onPress={() => onSelectReport(report.id)}
             >
-              <Text style={[styles.itemTitle, { color: cat?.color || Colors.primary }]}>
-                {cat?.icon || '📌'} {cat?.name || report.kategorija}
-              </Text>
+              <View style={styles.itemTop}>
+                <CategoryIcon categoryId={report.kategorija} size="sm" />
+                <Text style={styles.itemTitle}>{cat.name}</Text>
+                <StatusBadge status={report.status} />
+              </View>
               <Text style={styles.itemDesc} numberOfLines={2}>
                 {report.opis}
               </Text>
               <Text style={styles.itemCoords}>
-                {report.latitude.toFixed(4)}, {report.longitude.toFixed(4)} • Detalji &gt;
+                {report.latitude.toFixed(4)}, {report.longitude.toFixed(4)} • Detalji →
               </Text>
             </TouchableOpacity>
           );
@@ -106,11 +106,11 @@ const getStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     webContainer: {
       flex: 1,
-      paddingTop: 58,
+      paddingTop: 62,
       backgroundColor: Colors.background,
     },
     iframeBox: {
-      height: 280,
+      height: 270,
       width: '100%',
       borderBottomWidth: 1,
       borderColor: Colors.border,
@@ -138,13 +138,20 @@ const getStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.card,
       borderColor: Colors.border,
       borderWidth: 1,
-      borderRadius: 10,
-      padding: 12,
+      borderRadius: 20,
+      padding: 14,
+    },
+    itemTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
     },
     itemTitle: {
       fontSize: 14,
-      fontWeight: 'bold',
-      marginBottom: 4,
+      fontWeight: '800',
+      color: Colors.text,
+      flex: 1,
     },
     itemDesc: {
       fontSize: 13,
@@ -154,6 +161,6 @@ const getStyles = (Colors: ThemeColors) =>
     itemCoords: {
       fontSize: 12,
       color: Colors.primary,
-      fontWeight: '600',
+      fontWeight: '700',
     },
   });

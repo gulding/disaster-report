@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Categories } from '../constants/Categories';
-import { useThemeColors } from '../hooks/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
+import CategoryIcon from './CategoryIcon';
 
 interface Props {
   selectedId: string | null;
@@ -11,75 +12,91 @@ interface Props {
 export default function CategoryPicker({ selectedId, onSelect }: Props) {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Odaberite kategoriju problema</Text>
+      <Text style={styles.title}>Šta želite prijaviti?</Text>
+      <Text style={styles.subtitle}>Odaberite kategoriju problema u vašoj okolini</Text>
       <View style={styles.grid}>
-        {Categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            style={[
-              styles.card,
-              { borderLeftColor: cat.color },
-              selectedId === cat.id && styles.cardSelected,
-              selectedId === cat.id && { backgroundColor: cat.color + '20' }
-            ]}
-            onPress={() => onSelect(cat.id)}
-          >
-            <Text style={styles.icon}>{cat.icon}</Text>
-            <Text style={[styles.name, selectedId === cat.id && { fontWeight: 'bold' }]}>
-              {cat.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {Categories.map((cat) => {
+          const selected = selectedId === cat.id;
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              activeOpacity={0.82}
+              style={[
+                styles.card,
+                selected && styles.cardSelected,
+              ]}
+              onPress={() => onSelect(cat.id)}
+            >
+              <CategoryIcon categoryId={cat.id} size="md" />
+              <Text
+                style={[styles.name, selected && styles.nameSelected]}
+                numberOfLines={2}
+              >
+                {cat.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
 }
 
-const getStyles = (Colors: any) => StyleSheet.create({
-  container: {
-    marginVertical: 10,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.text,
-    marginBottom: 10,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  card: {
-    width: '48%',
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    borderLeftWidth: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  cardSelected: {
-    borderColor: Colors.primary,
-  },
-  icon: {
-    fontSize: 24,
-    marginRight: 8,
-  },
-  name: {
-    fontSize: 14,
-    color: Colors.text,
-    flex: 1,
-    flexWrap: 'wrap',
-  },
-});
+const getStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      marginVertical: 6,
+    },
+    title: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: Colors.text,
+      letterSpacing: -0.2,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: Colors.textSecondary,
+      marginTop: 2,
+      marginBottom: 14,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      rowGap: 12,
+    },
+    card: {
+      width: '48.2%',
+      backgroundColor: Colors.card,
+      borderRadius: 22,
+      padding: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      borderWidth: 1.5,
+      borderColor: Colors.border,
+      shadowColor: '#0B1F18',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    cardSelected: {
+      backgroundColor: Colors.primarySoft,
+      borderColor: Colors.primary,
+    },
+    name: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: Colors.text,
+      flex: 1,
+      lineHeight: 17,
+    },
+    nameSelected: {
+      fontWeight: '800',
+      color: Colors.primary,
+    },
+  });

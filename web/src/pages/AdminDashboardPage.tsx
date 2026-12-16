@@ -10,7 +10,11 @@ import {
   Trash2,
   Ban,
   UserCheck,
+  Clock,
+  Activity,
+  AlertTriangle,
 } from 'lucide-react';
+import CategoryIcon from '../components/CategoryIcon';
 import { useAuth } from '../context/AuthContext';
 import {
   CATEGORIES,
@@ -238,30 +242,30 @@ export default function AdminDashboardPage() {
   if (isAnonymous || !user) {
     return (
       <div className="max-w-md mx-auto px-4 py-12">
-        <div className="card bg-base-100 border border-base-300 shadow-md">
-          <div className="card-body space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-primary/15 text-primary">
+        <div className="card rounded-3xl bg-base-100 border border-base-300 shadow-md">
+          <div className="card-body p-6 sm:p-7 space-y-4">
+            <div className="flex items-center gap-3.5">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary/15 text-primary shrink-0">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-xl font-bold">Prijava za moderatore</h1>
+                <h1 className="text-xl font-extrabold tracking-tight">Prijava za moderatore</h1>
                 <p className="text-xs opacity-70">Zaštićeni pristup općinskim i admin službama</p>
               </div>
             </div>
 
             {authError && (
-              <div role="alert" className="alert alert-error text-sm">
+              <div role="alert" className="alert alert-error rounded-2xl text-sm">
                 <span>{authError}</span>
               </div>
             )}
 
             <form onSubmit={handleLogin} className="space-y-3">
               <fieldset className="fieldset">
-                <legend className="fieldset-legend">Email</legend>
+                <legend className="fieldset-legend font-semibold">Email</legend>
                 <input
                   type="email"
-                  className="input input-bordered w-full"
+                  className="input input-bordered rounded-2xl w-full bg-base-200/40"
                   placeholder="admin@primjer.ba"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -270,10 +274,10 @@ export default function AdminDashboardPage() {
               </fieldset>
 
               <fieldset className="fieldset">
-                <legend className="fieldset-legend">Lozinka</legend>
+                <legend className="fieldset-legend font-semibold">Lozinka</legend>
                 <input
                   type="password"
-                  className="input input-bordered w-full"
+                  className="input input-bordered rounded-2xl w-full bg-base-200/40"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -281,7 +285,11 @@ export default function AdminDashboardPage() {
                 />
               </fieldset>
 
-              <button type="submit" className="btn btn-primary w-full mt-2" disabled={signingIn}>
+              <button
+                type="submit"
+                className="btn btn-primary rounded-full w-full mt-2 shadow-xs"
+                disabled={signingIn}
+              >
                 {signingIn ? <span className="loading loading-spinner loading-sm" /> : 'Prijavi se'}
               </button>
             </form>
@@ -294,7 +302,10 @@ export default function AdminDashboardPage() {
   if (!isStaff) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div role="alert" className="alert alert-warning shadow-sm flex-col items-start gap-3">
+        <div
+          role="alert"
+          className="alert alert-warning rounded-3xl shadow-sm flex-col items-start gap-3 p-6"
+        >
           <div className="flex items-center gap-2 font-bold">
             <ShieldAlert className="w-5 h-5" />
             <span>Nemate moderatorske ili administratorske ovlasti</span>
@@ -304,7 +315,7 @@ export default function AdminDashboardPage() {
             biste upravljali prijavama, dodijelite ovom računu ulogu <code>admin</code> u Supabase
             SQL Editoru:
           </p>
-          <pre className="mockup-code w-full text-xs p-4 overflow-x-auto bg-neutral text-neutral-content rounded-box">
+          <pre className="mockup-code w-full text-xs p-4 overflow-x-auto bg-neutral text-neutral-content rounded-2xl">
             <code>{`INSERT INTO public.user_roles (user_id, role)\nVALUES ('${user.id}', 'admin')\nON CONFLICT (user_id) DO UPDATE SET role = 'admin';`}</code>
           </pre>
         </div>
@@ -313,21 +324,31 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold flex items-center gap-2">
-            <ShieldCheck className="w-7 h-7 text-primary" />
-            Admin &amp; Moderacijski Panel
-          </h1>
-          <p className="text-sm opacity-75">
-            Pregledajte pristigle fotografije, odobrite prijave, blokirajte spamere i ažurirajte
-            status rješavanja.
-          </p>
+    <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-6 space-y-6">
+      {/* Bento Header */}
+      <div className="rounded-3xl bg-base-100 border border-base-300 shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <span className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary/15 text-primary shrink-0">
+            <ShieldCheck className="w-6 h-6" />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold tracking-tight">
+                Admin &amp; Moderacijski Panel
+              </h1>
+              <span className="badge badge-soft badge-accent badge-sm uppercase font-bold">
+                {role}
+              </span>
+            </div>
+            <p className="text-sm opacity-75 mt-0.5">
+              Pregledajte pristigle fotografije, odobrite prijave, blokirajte spamere i ažurirajte
+              status rješavanja.
+            </p>
+          </div>
         </div>
         <button
           type="button"
-          className="btn btn-outline btn-sm gap-2"
+          className="btn btn-soft btn-primary btn-sm rounded-full gap-2 px-4 self-start sm:self-center"
           onClick={() => void loadData()}
           disabled={loading}
         >
@@ -336,39 +357,72 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* Stats */}
-      <div className="stats stats-vertical sm:stats-horizontal bg-base-100 border border-base-300 shadow-xs w-full">
-        <div className="stat">
-          <div className="stat-title">Čeka moderaciju</div>
-          <div className="stat-value text-warning">{stats.pendingModeration}</div>
+      {/* 4-Column Bento KPI Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+              Čeka moderaciju
+            </span>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl bg-warning/15 text-warning">
+              <Clock className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-warning tracking-tight">
+            {stats.pendingModeration}
+          </div>
         </div>
-        <div className="stat">
-          <div className="stat-title">Ukupno u bazi</div>
-          <div className="stat-value">{stats.total}</div>
+
+        <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+              Ukupno u bazi
+            </span>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl bg-primary/12 text-primary">
+              <Activity className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-primary tracking-tight">{stats.total}</div>
         </div>
-        <div className="stat">
-          <div className="stat-title">Kritične prijave</div>
-          <div className="stat-value text-error">{stats.critical}</div>
+
+        <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+              Kritične prijave
+            </span>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl bg-error/15 text-error">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-error tracking-tight">{stats.critical}</div>
         </div>
-        <div className="stat">
-          <div className="stat-title">Blokirani računi</div>
-          <div className="stat-value">{bannedUsers.length}</div>
+
+        <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+              Blokirani računi
+            </span>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl bg-accent/15 text-accent">
+              <Ban className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-3xl font-black tracking-tight">{bannedUsers.length}</div>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="alert alert-error">
+        <div role="alert" className="alert alert-error rounded-3xl">
           <span>{error}</span>
         </div>
       )}
 
-      {/* DaisyUI Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div role="tablist" className="tabs tabs-box bg-base-100 border border-base-300 p-1 w-fit">
+      {/* Bento Tabs & Filters Toolbar */}
+      <div className="rounded-3xl bg-base-100 border border-base-300 p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div role="tablist" className="tabs tabs-box bg-base-200/75 rounded-2xl p-1 w-fit">
           <button
             type="button"
             role="tab"
-            className={`tab gap-2 ${activeTab === 'pending' ? 'tab-active' : ''}`}
+            className={`tab rounded-xl gap-2 ${activeTab === 'pending' ? 'tab-active font-bold' : ''}`}
             onClick={() => setActiveTab('pending')}
           >
             Na čekanju
@@ -377,7 +431,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             role="tab"
-            className={`tab ${activeTab === 'all' ? 'tab-active' : ''}`}
+            className={`tab rounded-xl ${activeTab === 'all' ? 'tab-active font-bold' : ''}`}
             onClick={() => setActiveTab('all')}
           >
             Sve ({reports.length})
@@ -385,7 +439,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             role="tab"
-            className={`tab ${activeTab === 'rejected' ? 'tab-active' : ''}`}
+            className={`tab rounded-xl ${activeTab === 'rejected' ? 'tab-active font-bold' : ''}`}
             onClick={() => setActiveTab('rejected')}
           >
             Odbijene
@@ -393,7 +447,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             role="tab"
-            className={`tab gap-1.5 ${activeTab === 'banned' ? 'tab-active' : ''}`}
+            className={`tab rounded-xl gap-1.5 ${activeTab === 'banned' ? 'tab-active font-bold' : ''}`}
             onClick={() => setActiveTab('banned')}
           >
             <Ban className="w-3.5 h-3.5" />
@@ -403,7 +457,7 @@ export default function AdminDashboardPage() {
 
         {activeTab !== 'banned' && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="input input-bordered input-sm flex items-center gap-2 w-full sm:w-64">
+            <label className="input input-bordered input-sm rounded-2xl flex items-center gap-2 w-full sm:w-64 bg-base-200/40">
               <Search className="w-4 h-4 opacity-60" />
               <input
                 type="text"
@@ -414,7 +468,7 @@ export default function AdminDashboardPage() {
               />
             </label>
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm rounded-2xl bg-base-200/40"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as ReportCategoryId | 'all')}
               aria-label="Filter kategorije"
@@ -427,7 +481,7 @@ export default function AdminDashboardPage() {
               ))}
             </select>
             <select
-              className="select select-bordered select-sm"
+              className="select select-bordered select-sm rounded-2xl bg-base-200/40"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value as ReportPriorityId | 'all')}
               aria-label="Filter prioriteta"
@@ -445,7 +499,7 @@ export default function AdminDashboardPage() {
 
       {/* Banned Users Tab */}
       {activeTab === 'banned' ? (
-        <div className="card bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+        <div className="card rounded-3xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="table table-zebra">
               <thead>
@@ -474,7 +528,7 @@ export default function AdminDashboardPage() {
                       <td className="text-right">
                         <button
                           type="button"
-                          className="btn btn-xs btn-outline btn-success gap-1"
+                          className="btn btn-xs btn-soft btn-success rounded-full gap-1"
                           onClick={() => void handleUnban(b.user_id)}
                         >
                           <UserCheck className="w-3.5 h-3.5" />
@@ -490,7 +544,7 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         /* Moderation Table */
-        <div className="card bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+        <div className="card rounded-3xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="table table-zebra">
               <thead>
@@ -534,18 +588,20 @@ export default function AdminDashboardPage() {
                                 </div>
                               </div>
                             ) : (
-                              <span className="text-2xl">{cat.icon}</span>
+                              <CategoryIcon categoryId={report.kategorija} size="md" />
                             )}
                             <div>
                               <div className="font-bold text-sm">{cat.name}</div>
                               <div className="flex items-center gap-1 mt-0.5">
                                 {pr && (
-                                  <span className={`badge badge-xs ${pr.badgeClass}`}>
+                                  <span className={`badge badge-xs badge-soft ${pr.badgeClass}`}>
                                     {pr.label}
                                   </span>
                                 )}
                                 {authorBanned && (
-                                  <span className="badge badge-xs badge-error">Blokiran autor</span>
+                                  <span className="badge badge-xs badge-soft badge-error">
+                                    Blokiran autor
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -558,7 +614,9 @@ export default function AdminDashboardPage() {
                           </p>
                         </td>
                         <td>
-                          <span className={`badge badge-sm ${st.badgeClass}`}>{st.label}</span>
+                          <span className={`badge badge-sm badge-soft ${st.badgeClass}`}>
+                            {st.label}
+                          </span>
                         </td>
                         <td>
                           <span className={`badge badge-sm badge-outline ${mod.badgeClass}`}>
@@ -569,11 +627,11 @@ export default function AdminDashboardPage() {
                           {new Date(report.created_at).toLocaleString('bs-BA')}
                         </td>
                         <td>
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-1.5">
                             {modKey !== 'approved' && (
                               <button
                                 type="button"
-                                className="btn btn-success btn-xs"
+                                className="btn btn-success btn-xs rounded-full"
                                 title="Odobri"
                                 onClick={() => void handleQuickModeration(report, 'approved')}
                               >
@@ -583,7 +641,7 @@ export default function AdminDashboardPage() {
                             {modKey !== 'rejected' && (
                               <button
                                 type="button"
-                                className="btn btn-error btn-xs btn-outline"
+                                className="btn btn-error btn-xs btn-soft rounded-full"
                                 title="Odbij"
                                 onClick={() => void handleQuickModeration(report, 'rejected')}
                               >
@@ -592,7 +650,7 @@ export default function AdminDashboardPage() {
                             )}
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs gap-1"
+                              className="btn btn-ghost btn-xs rounded-full gap-1"
                               onClick={() => void openTriageModal(report)}
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -613,20 +671,27 @@ export default function AdminDashboardPage() {
       {/* Triage, Ban & Delete Modal */}
       {editing && (
         <dialog className="modal modal-open" open onCancel={() => setEditing(null)}>
-          <div className="modal-box max-w-2xl bg-base-100 border border-base-300">
-            <h3 className="font-bold text-lg">
-              Obrada prijave — {getCategoryMeta(editing.kategorija).name}
-            </h3>
-            <p className="text-xs opacity-70 mt-1 whitespace-pre-wrap">{editing.opis}</p>
+          <div className="modal-box max-w-2xl bg-base-100 border border-base-300 rounded-3xl p-6">
+            <div className="flex items-start gap-3">
+              <CategoryIcon categoryId={editing.kategorija} size="md" />
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-lg leading-tight">
+                  Obrada prijave — {getCategoryMeta(editing.kategorija).name}
+                </h3>
+                <p className="text-xs opacity-75 mt-1 whitespace-pre-wrap leading-relaxed">
+                  {editing.opis}
+                </p>
+              </div>
+            </div>
 
             {editing.photos && editing.photos.length > 0 && (
-              <div className="carousel carousel-center bg-base-200 rounded-box w-full space-x-3 p-3 mt-4">
+              <div className="carousel carousel-center bg-base-200 rounded-2xl w-full space-x-3 p-3 mt-4">
                 {editing.photos.map((p, idx) => (
                   <div key={p} className="carousel-item">
                     <img
                       src={getPhotoPublicUrl(p)}
                       alt={`Dokaz ${idx + 1}`}
-                      className="rounded-box h-48 object-cover"
+                      className="rounded-2xl h-48 object-cover"
                     />
                   </div>
                 ))}
@@ -636,9 +701,9 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleSaveTriage} className="space-y-4 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <fieldset className="fieldset">
-                  <legend className="fieldset-legend">Status rješavanja</legend>
+                  <legend className="fieldset-legend font-semibold">Status rješavanja</legend>
                   <select
-                    className="select select-bordered w-full"
+                    className="select select-bordered rounded-2xl w-full bg-base-200/40"
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as ReportStatus)}
                   >
@@ -649,9 +714,9 @@ export default function AdminDashboardPage() {
                 </fieldset>
 
                 <fieldset className="fieldset">
-                  <legend className="fieldset-legend">Status moderacije</legend>
+                  <legend className="fieldset-legend font-semibold">Status moderacije</legend>
                   <select
-                    className="select select-bordered w-full"
+                    className="select select-bordered rounded-2xl w-full bg-base-200/40"
                     value={editModeration}
                     onChange={(e) => setEditModeration(e.target.value as ModerationStatus)}
                   >
@@ -663,9 +728,11 @@ export default function AdminDashboardPage() {
               </div>
 
               <fieldset className="fieldset">
-                <legend className="fieldset-legend">Bilješka moderatora (audit log)</legend>
+                <legend className="fieldset-legend font-semibold">
+                  Bilješka moderatora (audit log)
+                </legend>
                 <textarea
-                  className="textarea textarea-bordered w-full"
+                  className="textarea textarea-bordered rounded-2xl w-full bg-base-200/40"
                   rows={2}
                   placeholder="Npr. Proslijeđeno Vatrogasnoj brigadi Sarajevo..."
                   value={editReason}
@@ -675,17 +742,22 @@ export default function AdminDashboardPage() {
 
               {editHistory.length > 0 && (
                 <div>
-                  <p className="text-xs font-bold opacity-65 mb-2">Dosadašnje izmjene</p>
+                  <p className="text-xs font-bold uppercase tracking-wide opacity-65 mb-2">
+                    Dosadašnje izmjene
+                  </p>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
                     {editHistory.map((h) => (
-                      <div key={h.id} className="bg-base-200 rounded-lg p-2 flex justify-between">
+                      <div
+                        key={h.id}
+                        className="bg-base-200/75 rounded-2xl px-3 py-2 flex justify-between gap-2"
+                      >
                         <span>
                           <strong>
                             {formatStatusText(h.old_status)} → {formatStatusText(h.new_status)}
                           </strong>
                           {h.komentar ? ` — ${h.komentar}` : ''}
                         </span>
-                        <span className="opacity-60">
+                        <span className="opacity-60 shrink-0">
                           {new Date(h.changed_at).toLocaleString('bs-BA')}
                         </span>
                       </div>
@@ -695,21 +767,23 @@ export default function AdminDashboardPage() {
               )}
 
               {/* Anti-Abuse Controls */}
-              <div className="bg-error/5 border border-error/25 rounded-box p-3 space-y-3">
-                <p className="text-xs font-bold text-error uppercase">Sigurnosne akcije</p>
+              <div className="bg-error/5 border border-error/25 rounded-2xl p-4 space-y-3">
+                <p className="text-xs font-bold text-error uppercase tracking-wide">
+                  Sigurnosne akcije
+                </p>
 
                 {editing.user_id && !bannedIds.has(editing.user_id) && editing.user_id !== user.id && (
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
-                      className="input input-bordered input-xs flex-1"
+                      className="input input-bordered input-xs rounded-full flex-1"
                       placeholder="Razlog blokiranja autora (npr. lažne prijave)"
                       value={banReason}
                       onChange={(e) => setBanReason(e.target.value)}
                     />
                     <button
                       type="button"
-                      className="btn btn-error btn-outline btn-xs gap-1"
+                      className="btn btn-error btn-soft btn-xs rounded-full gap-1"
                       onClick={() => void handleBanAuthor()}
                       disabled={banning}
                     >
@@ -730,7 +804,7 @@ export default function AdminDashboardPage() {
                     {!confirmDelete ? (
                       <button
                         type="button"
-                        className="btn btn-error btn-xs gap-1"
+                        className="btn btn-error btn-xs rounded-full gap-1"
                         onClick={() => setConfirmDelete(true)}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -741,7 +815,7 @@ export default function AdminDashboardPage() {
                         <span className="text-xs font-semibold text-error">Potvrdi brisanje?</span>
                         <button
                           type="button"
-                          className="btn btn-error btn-xs"
+                          className="btn btn-error btn-xs rounded-full"
                           onClick={() => void handleDeleteReport()}
                           disabled={saving}
                         >
@@ -749,7 +823,7 @@ export default function AdminDashboardPage() {
                         </button>
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs"
+                          className="btn btn-ghost btn-xs rounded-full"
                           onClick={() => setConfirmDelete(false)}
                         >
                           Otkaži
@@ -763,12 +837,16 @@ export default function AdminDashboardPage() {
               <div className="modal-action">
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="btn btn-ghost rounded-full"
                   onClick={() => setEditing(null)}
                 >
                   Odustani
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
+                <button
+                  type="submit"
+                  className="btn btn-primary rounded-full px-6"
+                  disabled={saving}
+                >
                   {saving ? (
                     <span className="loading loading-spinner loading-sm" />
                   ) : (
@@ -778,7 +856,7 @@ export default function AdminDashboardPage() {
               </div>
             </form>
           </div>
-          <div className="modal-backdrop bg-black/50" onClick={() => setEditing(null)} />
+          <div className="modal-backdrop bg-black/50 backdrop-blur-xs" onClick={() => setEditing(null)} />
         </dialog>
       )}
     </div>

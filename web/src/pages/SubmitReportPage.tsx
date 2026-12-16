@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LocateFixed, Shield, Upload, CheckCircle2 } from 'lucide-react';
+import { LocateFixed, Shield, Upload, CheckCircle2, MapPin, Send } from 'lucide-react';
 import {
   CATEGORIES,
   MAX_PHOTOS,
@@ -14,6 +14,7 @@ import { API_GATEWAY_URL } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { LocationPickerMap } from '../components/ReportMap';
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from '../components/TurnstileWidget';
+import CategoryIcon from '../components/CategoryIcon';
 
 export default function SubmitReportPage() {
   const navigate = useNavigate();
@@ -117,51 +118,71 @@ export default function SubmitReportPage() {
   const currentStep = !category ? 1 : !location ? 2 : description.trim().length < 5 ? 3 : 4;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-extrabold">Nova građanska prijava</h1>
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 py-6 space-y-5">
+      {/* Bento Header Banner */}
+      <div className="rounded-3xl bg-base-100 border border-base-300 shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-extrabold tracking-tight">Nova građanska prijava</h1>
           <p className="text-sm opacity-75">
             Prijavite problem anonimno ili putem svog računa. Sistem automatski štiti od spama i
             curenja ličnih podataka.
           </p>
         </div>
-        <div className="badge badge-outline badge-primary gap-1.5 py-3">
+        <div className="badge badge-soft badge-primary gap-1.5 py-3.5 px-3 rounded-full shrink-0 font-semibold">
           <Shield className="w-3.5 h-3.5" />
           {API_GATEWAY_URL ? 'Rust Security Gateway aktivan' : 'Supabase RLS zaštita aktivna'}
         </div>
       </div>
 
       {/* DaisyUI Progress Steps */}
-      <ul className="steps steps-horizontal w-full text-xs">
-        <li className={`step ${currentStep >= 1 ? 'step-primary' : ''}`}>Kategorija</li>
-        <li className={`step ${currentStep >= 2 ? 'step-primary' : ''}`}>Lokacija u BiH</li>
-        <li className={`step ${currentStep >= 3 ? 'step-primary' : ''}`}>Opis &amp; Prioritet</li>
-        <li className={`step ${currentStep >= 4 ? 'step-primary' : ''}`}>Slanje</li>
-      </ul>
+      <div className="rounded-3xl bg-base-100 border border-base-300 shadow-xs px-4 py-4">
+        <ul className="steps steps-horizontal w-full text-xs">
+          <li className={`step ${currentStep >= 1 ? 'step-primary font-semibold' : ''}`}>
+            Kategorija
+          </li>
+          <li className={`step ${currentStep >= 2 ? 'step-primary font-semibold' : ''}`}>
+            Lokacija u BiH
+          </li>
+          <li className={`step ${currentStep >= 3 ? 'step-primary font-semibold' : ''}`}>
+            Opis &amp; Prioritet
+          </li>
+          <li className={`step ${currentStep >= 4 ? 'step-primary font-semibold' : ''}`}>
+            Slanje
+          </li>
+        </ul>
+      </div>
 
       {error && (
-        <div role="alert" className="alert alert-error">
+        <div role="alert" className="alert alert-error rounded-3xl">
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div role="alert" className="alert alert-success">
+        <div role="alert" className="alert alert-success rounded-3xl">
           <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span>{successMsg}</span>
-          <button type="button" className="btn btn-sm" onClick={() => navigate('/')}>
+          <button
+            type="button"
+            className="btn btn-sm rounded-full"
+            onClick={() => navigate('/')}
+          >
             Pogledaj mapu
           </button>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="card bg-base-100 border border-base-300 shadow-sm">
-        <div className="card-body space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="card rounded-3xl bg-base-100 border border-base-300 shadow-sm"
+      >
+        <div className="card-body p-5 sm:p-7 space-y-6">
           {/* Category Picker */}
           <fieldset className="fieldset">
-            <legend className="fieldset-legend text-base font-bold">1. Kategorija problema</legend>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-1">
+            <legend className="fieldset-legend text-base font-extrabold">
+              1. Kategorija problema
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-1">
               {CATEGORIES.map((c) => {
                 const active = category === c.id;
                 return (
@@ -169,12 +190,19 @@ export default function SubmitReportPage() {
                     key={c.id}
                     type="button"
                     onClick={() => setCategory(c.id)}
-                    className={`btn h-auto py-3 justify-start gap-2.5 text-left ${
-                      active ? 'btn-primary' : 'btn-outline border-base-300'
+                    className={`flex items-center gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                      active
+                        ? 'border-primary bg-primary/10 ring-2 ring-primary/25 shadow-xs'
+                        : 'border-base-300 bg-base-200/40 hover:bg-base-200/80'
                     }`}
                   >
-                    <span className="text-xl">{c.icon}</span>
-                    <span className="text-sm leading-tight">{c.name}</span>
+                    <CategoryIcon categoryId={c.id} size="md" />
+                    <div className="min-w-0">
+                      <span className="block text-sm font-bold leading-tight">{c.name}</span>
+                      <span className="block text-[11px] opacity-65 truncate mt-0.5">
+                        {c.institution}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -182,14 +210,14 @@ export default function SubmitReportPage() {
           </fieldset>
 
           {/* Location Picker */}
-          <fieldset className="fieldset space-y-2">
-            <div className="flex items-center justify-between">
-              <legend className="fieldset-legend text-base font-bold">
+          <fieldset className="fieldset space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="fieldset-legend text-base font-extrabold">
                 2. Lokacija (kliknite na mapu)
               </legend>
               <button
                 type="button"
-                className="btn btn-xs btn-outline btn-primary gap-1"
+                className="btn btn-xs btn-soft btn-primary rounded-full gap-1.5 px-3"
                 onClick={handleUseGps}
                 disabled={locating}
               >
@@ -199,18 +227,21 @@ export default function SubmitReportPage() {
             </div>
             <LocationPickerMap value={location} onChange={setLocation} />
             {location && (
-              <p className="text-xs opacity-70">
-                Odabrano: {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
-              </p>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="badge badge-soft badge-primary rounded-full gap-1 font-mono">
+                  <MapPin className="w-3 h-3" />
+                  {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
+                </span>
+              </div>
             )}
           </fieldset>
 
           {/* Description & Priority */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <fieldset className="fieldset md:col-span-2">
-              <legend className="fieldset-legend text-base font-bold">3. Opis problema</legend>
+              <legend className="fieldset-legend text-base font-extrabold">3. Opis problema</legend>
               <textarea
-                className="textarea textarea-bordered w-full h-32"
+                className="textarea textarea-bordered rounded-2xl w-full h-36 bg-base-200/35 leading-relaxed"
                 placeholder="Ukratko opišite problem i tačnu ulicu/orijentir. Nemojte unositi lične podatke (JMBG, broj telefona)..."
                 maxLength={2000}
                 value={description}
@@ -221,15 +252,15 @@ export default function SubmitReportPage() {
             </fieldset>
 
             <fieldset className="fieldset">
-              <legend className="fieldset-legend text-base font-bold">Prioritet</legend>
+              <legend className="fieldset-legend text-base font-extrabold">Prioritet</legend>
               <div className="flex flex-col gap-2">
                 {PRIORITIES.map((p) => (
                   <label
                     key={p.id}
-                    className={`flex items-center gap-3 p-2.5 rounded-box border cursor-pointer ${
+                    className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition ${
                       priority === p.id
-                        ? 'border-primary bg-primary/10'
-                        : 'border-base-300 bg-base-200/40'
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary/25'
+                        : 'border-base-300 bg-base-200/40 hover:bg-base-200/75'
                     }`}
                   >
                     <input
@@ -239,7 +270,7 @@ export default function SubmitReportPage() {
                       checked={priority === p.id}
                       onChange={() => setPriority(p.id)}
                     />
-                    <span className="text-sm font-medium">{p.label}</span>
+                    <span className="text-sm font-semibold">{p.label}</span>
                   </label>
                 ))}
               </div>
@@ -248,8 +279,8 @@ export default function SubmitReportPage() {
 
           {/* Photo Evidence */}
           <fieldset className="fieldset">
-            <legend className="fieldset-legend text-base font-bold flex items-center gap-2">
-              <Upload className="w-4 h-4" />
+            <legend className="fieldset-legend text-base font-extrabold flex items-center gap-2">
+              <Upload className="w-4 h-4 text-primary" />
               4. Fotografije (opcionalno, max {MAX_PHOTOS}, JPG/PNG/WebP do 5 MB)
             </legend>
             <input
@@ -257,12 +288,15 @@ export default function SubmitReportPage() {
               accept="image/jpeg,image/png,image/webp"
               multiple
               onChange={handleFilesChange}
-              className="file-input file-input-bordered file-input-primary w-full"
+              className="file-input file-input-bordered file-input-primary rounded-2xl w-full bg-base-200/35"
             />
             {files.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">
                 {files.map((f, i) => (
-                  <span key={`${f.name}-${i}`} className="badge badge-neutral gap-2 py-3">
+                  <span
+                    key={`${f.name}-${i}`}
+                    className="badge badge-soft badge-primary rounded-full gap-2 py-3 px-3"
+                  >
                     {f.name} ({(f.size / (1024 * 1024)).toFixed(2)} MB)
                   </span>
                 ))}
@@ -273,14 +307,21 @@ export default function SubmitReportPage() {
           {needsCaptcha && <TurnstileWidget onToken={setCaptchaToken} />}
 
           <div className="card-actions justify-end pt-2">
-            <button type="submit" className="btn btn-primary btn-wide" disabled={submitting}>
+            <button
+              type="submit"
+              className="btn btn-primary btn-wide rounded-full shadow-sm gap-2"
+              disabled={submitting}
+            >
               {submitting ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />
                   Slanje...
                 </>
               ) : (
-                'Pošalji prijavu'
+                <>
+                  <Send className="w-4 h-4" />
+                  Pošalji prijavu
+                </>
               )}
             </button>
           </div>

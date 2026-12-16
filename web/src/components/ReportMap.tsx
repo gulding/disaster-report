@@ -5,6 +5,7 @@ import {
   STATUS_LABELS,
   type Report,
 } from '../lib/domain';
+import CategoryIcon from './CategoryIcon';
 
 interface ReportMapProps {
   reports: Report[];
@@ -18,7 +19,7 @@ export function ReportMap({
   heightClass = 'h-[480px]',
 }: ReportMapProps) {
   return (
-    <div className={`w-full ${heightClass} rounded-box overflow-hidden border border-base-300 shadow-sm`}>
+    <div className={`w-full ${heightClass} rounded-3xl overflow-hidden border border-base-300 shadow-sm bg-base-100`}>
       <MapContainer center={BIH_CENTER} zoom={8} className="w-full h-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -35,23 +36,26 @@ export function ReportMap({
               radius={9}
               pathOptions={{
                 color: '#ffffff',
-                weight: 2,
+                weight: 2.5,
                 fillColor: cat.color,
-                fillOpacity: 0.9,
+                fillOpacity: 0.92,
               }}
             >
               <Popup>
-                <div className="min-w-52 space-y-2 text-slate-900">
+                <div className="min-w-56 space-y-2.5 text-slate-900">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm">
-                      {cat.icon} {cat.name}
-                    </span>
-                    <span className={`badge badge-xs ${st.badgeClass}`}>{st.label}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CategoryIcon categoryId={report.kategorija} size="xs" />
+                      <span className="font-bold text-sm truncate">{cat.name}</span>
+                    </div>
+                    <span className={`badge badge-xs shrink-0 ${st.badgeClass}`}>{st.label}</span>
                   </div>
-                  <p className="text-xs text-slate-600 line-clamp-3 m-0">{report.opis}</p>
+                  <p className="text-xs text-slate-600 line-clamp-3 m-0 leading-relaxed">
+                    {report.opis}
+                  </p>
                   <button
                     type="button"
-                    className="btn btn-primary btn-xs w-full"
+                    className="btn btn-primary btn-xs rounded-full w-full"
                     onClick={() => onSelectReport(report)}
                   >
                     Otvori detalje
@@ -88,7 +92,7 @@ export function LocationPickerMap({ value, onChange }: LocationPickerMapProps) {
   const center: [number, number] = value ? [value.latitude, value.longitude] : BIH_CENTER;
 
   return (
-    <div className="w-full h-72 rounded-box overflow-hidden border border-base-300">
+    <div className="w-full h-72 rounded-3xl overflow-hidden border border-base-300 shadow-xs bg-base-100">
       <MapContainer center={center} zoom={value ? 13 : 7} className="w-full h-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -99,11 +103,11 @@ export function LocationPickerMap({ value, onChange }: LocationPickerMapProps) {
         {value && (
           <CircleMarker
             center={[value.latitude, value.longitude]}
-            radius={10}
+            radius={11}
             pathOptions={{
               color: '#ffffff',
               weight: 3,
-              fillColor: '#047857',
+              fillColor: '#0D9488',
               fillOpacity: 1,
             }}
           />

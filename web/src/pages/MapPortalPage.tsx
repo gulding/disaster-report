@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Clock,
   Activity,
+  MapPin,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -26,6 +28,7 @@ import { fetchPublicReports, fetchPublicStatusHistory } from '../lib/reportsApi'
 import { getPhotoPublicUrl } from '../lib/supabase';
 import { ReportMap } from '../components/ReportMap';
 import ReportDetailModal from '../components/ReportDetailModal';
+import CategoryIcon from '../components/CategoryIcon';
 
 export default function MapPortalPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -96,140 +99,208 @@ export default function MapPortalPage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      {/* Hero / Quick Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-            Javna mapa prijava — Bosna i Hercegovina
-          </h1>
-          <p className="text-sm opacity-75 mt-1">
-            Pratite prijavljene komunalne probleme i prirodne nepogode u realnom vremenu.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-outline btn-sm gap-2"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Osvježi
-          </button>
-          <Link to="/prijavi" className="btn btn-primary btn-sm gap-2">
-            <PlusCircle className="w-4 h-4" />
-            Nova prijava
-          </Link>
-        </div>
-      </div>
-
-      {/* DaisyUI Stats Strip */}
-      <div className="stats stats-vertical sm:stats-horizontal shadow-sm bg-base-100 border border-base-300 w-full">
-        <div className="stat">
-          <div className="stat-figure text-primary">
-            <Activity className="w-7 h-7" />
+    <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-6 space-y-6">
+      {/* Bento Civic Soft Hero Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Teal Hero Bento Card */}
+        <div className="lg:col-span-5 rounded-3xl bg-primary text-primary-content p-6 shadow-md flex flex-col justify-between gap-5 relative overflow-hidden">
+          <div className="space-y-3">
+            <span className="inline-flex items-center gap-2 text-xs font-bold px-3 py-1 rounded-full bg-primary-content/15 w-fit">
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              Uživo • Bosna i Hercegovina
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+              Javna mapa prijava
+            </h1>
+            <p className="text-sm opacity-90 leading-relaxed">
+              Pratite prijavljene komunalne probleme i prirodne nepogode u realnom vremenu i
+              pomozite lokalnim službama da reaguju brže.
+            </p>
           </div>
-          <div className="stat-title">Ukupno prijava</div>
-          <div className="stat-value text-primary">{stats.total}</div>
-          <div className="stat-desc">Odobrene javne prijave</div>
-        </div>
 
-        <div className="stat">
-          <div className="stat-figure text-warning">
-            <AlertTriangle className="w-7 h-7" />
-          </div>
-          <div className="stat-title">Nove / Aktivne</div>
-          <div className="stat-value text-warning">{stats.active}</div>
-          <div className="stat-desc">{stats.critical} kritičnog prioriteta</div>
-        </div>
+          <div className="space-y-4">
+            <div className="bg-primary-content/12 rounded-2xl p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span>Učinak zajednice (riješeno)</span>
+                <span>{stats.resolvedPct}%</span>
+              </div>
+              <progress
+                className="progress progress-accent w-full h-2 bg-primary-content/20"
+                value={stats.resolvedPct}
+                max={100}
+              />
+            </div>
 
-        <div className="stat">
-          <div className="stat-figure text-info">
-            <Clock className="w-7 h-7" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/prijavi"
+                className="btn btn-sm rounded-full bg-base-100 text-base-content hover:bg-base-200 border-0 shadow-xs gap-1.5 px-4 font-bold"
+              >
+                <PlusCircle className="w-4 h-4 text-primary" />
+                Nova prijava
+              </Link>
+              <button
+                type="button"
+                className="btn btn-sm rounded-full bg-primary-content/15 hover:bg-primary-content/25 text-primary-content border-0 gap-1.5 px-4"
+                onClick={() => void load()}
+                disabled={loading}
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Osvježi
+              </button>
+            </div>
           </div>
-          <div className="stat-title">U obradi</div>
-          <div className="stat-value text-info">{stats.inProgress}</div>
-          <div className="stat-desc">Preuzete od službi</div>
         </div>
 
-        <div className="stat">
-          <div className="stat-figure text-success">
-            <CheckCircle2 className="w-7 h-7" />
+        {/* 2x2 Tactile Bento KPI Tiles */}
+        <div className="lg:col-span-7 grid grid-cols-2 gap-4">
+          <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+                Ukupno prijava
+              </span>
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-primary/12 text-primary">
+                <Activity className="w-5 h-5" />
+              </span>
+            </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-black text-primary tracking-tight">
+                {stats.total}
+              </div>
+              <p className="text-xs opacity-65 mt-1">Odobrene javne prijave</p>
+            </div>
           </div>
-          <div className="stat-title">Riješeno</div>
-          <div className="stat-value text-success">{stats.resolved}</div>
-          <div className="stat-desc">{stats.resolvedPct}% ukupno riješeno</div>
+
+          <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+                Nove / Aktivne
+              </span>
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-warning/15 text-warning">
+                <AlertTriangle className="w-5 h-5" />
+              </span>
+            </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-black text-warning tracking-tight">
+                {stats.active}
+              </div>
+              <p className="text-xs opacity-65 mt-1">{stats.critical} kritičnog prioriteta</p>
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+                U obradi
+              </span>
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-info/15 text-info">
+                <Clock className="w-5 h-5" />
+              </span>
+            </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-black text-info tracking-tight">
+                {stats.inProgress}
+              </div>
+              <p className="text-xs opacity-65 mt-1">Preuzete od službi</p>
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide opacity-65">
+                Riješeno
+              </span>
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-success/15 text-success">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
+            </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-black text-success tracking-tight">
+                {stats.resolved}
+              </div>
+              <p className="text-xs opacity-65 mt-1">{stats.resolvedPct}% ukupno riješeno</p>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
       {error && (
-        <div role="alert" className="alert alert-error">
+        <div role="alert" className="alert alert-error rounded-3xl">
           <span>{error}</span>
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="card bg-base-100 border border-base-300 shadow-xs">
-        <div className="card-body p-4 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <label className="input input-bordered input-sm flex items-center gap-2 md:col-span-2 w-full">
-              <Search className="w-4 h-4 opacity-60" />
-              <input
-                type="text"
-                className="grow"
-                placeholder="Pretraži opis, kategoriju ili instituciju..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
+      {/* Bento Filter Bar */}
+      <div className="rounded-3xl bg-base-100 border border-base-300 shadow-xs p-4 sm:p-5 space-y-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <label className="input input-bordered input-sm rounded-2xl flex items-center gap-2 md:col-span-2 w-full bg-base-200/40">
+            <Search className="w-4 h-4 opacity-60" />
+            <input
+              type="text"
+              className="grow"
+              placeholder="Pretraži opis, kategoriju ili instituciju..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
 
-            <select
-              className="select select-bordered select-sm w-full"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ReportStatus | 'all')}
-              aria-label="Filter statusa"
-            >
-              <option value="all">Svi statusi</option>
-              <option value="novo">Novo</option>
-              <option value="u_obradi">U obradi</option>
-              <option value="rijeseno">Riješeno</option>
-            </select>
+          <select
+            className="select select-bordered select-sm rounded-2xl w-full bg-base-200/40"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ReportStatus | 'all')}
+            aria-label="Filter statusa"
+          >
+            <option value="all">Svi statusi</option>
+            <option value="novo">Novo</option>
+            <option value="u_obradi">U obradi</option>
+            <option value="rijeseno">Riješeno</option>
+          </select>
 
-            <select
-              className="select select-bordered select-sm w-full"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as ReportPriorityId | 'all')}
-              aria-label="Filter prioriteta"
-            >
-              <option value="all">Svi prioriteti</option>
-              {PRIORITIES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="select select-bordered select-sm rounded-2xl w-full bg-base-200/40"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as ReportPriorityId | 'all')}
+            aria-label="Filter prioriteta"
+          >
+            <option value="all">Svi prioriteti</option>
+            {PRIORITIES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={`btn btn-xs rounded-full ${category === 'all' ? 'btn-primary' : 'btn-ghost border border-base-300'}`}
-              onClick={() => setCategory('all')}
-            >
-              Sve kategorije ({reports.length})
-            </button>
-            {CATEGORIES.map((c) => (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`btn btn-xs h-8 px-3 rounded-full ${
+              category === 'all'
+                ? 'btn-primary shadow-xs'
+                : 'bg-base-200/60 hover:bg-base-200 border border-base-300 text-base-content'
+            }`}
+            onClick={() => setCategory('all')}
+          >
+            Sve kategorije ({reports.length})
+          </button>
+          {CATEGORIES.map((c) => {
+            const active = category === c.id;
+            return (
               <button
                 key={c.id}
                 type="button"
-                className={`btn btn-xs rounded-full ${category === c.id ? 'btn-primary' : 'btn-ghost border border-base-300'}`}
+                className={`inline-flex items-center gap-1.5 h-8 pl-1.5 pr-3 rounded-full text-xs border transition cursor-pointer ${
+                  active
+                    ? 'bg-primary/15 border-primary text-base-content font-bold ring-1 ring-primary/30'
+                    : 'bg-base-200/60 hover:bg-base-200 border-base-300 text-base-content/85 font-medium'
+                }`}
                 onClick={() => setCategory(c.id)}
               >
-                {c.icon} {c.name}
+                <CategoryIcon categoryId={c.id} size="xs" />
+                <span>{c.name}</span>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </div>
 
@@ -237,10 +308,11 @@ export default function MapPortalPage() {
       <ReportMap reports={filtered} onSelectReport={openReport} />
 
       {/* Filtered Report Cards */}
-      <div className="space-y-3">
+      <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">
-            Nedavne prijave <span className="badge badge-neutral ml-1">{filtered.length}</span>
+          <h2 className="text-lg font-extrabold flex items-center gap-2">
+            Nedavne prijave
+            <span className="badge badge-soft badge-primary font-bold">{filtered.length}</span>
           </h2>
         </div>
 
@@ -249,10 +321,9 @@ export default function MapPortalPage() {
             <span className="loading loading-spinner loading-lg text-primary" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="card bg-base-100 border border-base-300">
-            <div className="card-body items-center text-center py-10">
-              <p className="opacity-70">Nema prijava za odabrane filtere.</p>
-            </div>
+          <div className="rounded-3xl bg-base-100 border border-base-300 p-10 text-center space-y-2">
+            <MapPin className="w-8 h-8 mx-auto opacity-35" />
+            <p className="text-sm font-medium opacity-70">Nema prijava za odabrane filtere.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -269,31 +340,42 @@ export default function MapPortalPage() {
                 <article
                   key={report.id}
                   onClick={() => openReport(report)}
-                  className="card bg-base-100 border border-base-300 shadow-xs hover:shadow-md hover:border-primary/50 transition cursor-pointer overflow-hidden"
+                  className="card rounded-3xl bg-base-100 border border-base-300 shadow-xs hover:shadow-md hover:border-primary/50 hover:-translate-y-0.5 transition-all cursor-pointer overflow-hidden group"
                 >
                   {thumb && (
                     <figure className="h-44 bg-base-200 overflow-hidden">
                       <img
                         src={thumb}
                         alt={cat.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                         loading="lazy"
                       />
                     </figure>
                   )}
-                  <div className="card-body p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="card-title text-base">
-                        <span>{cat.icon}</span>
-                        <span>{cat.name}</span>
-                      </h3>
-                      <span className={`badge badge-sm ${st.badgeClass}`}>{st.label}</span>
+                  <div className="card-body p-5 gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <CategoryIcon categoryId={report.kategorija} size="sm" />
+                        <h3 className="font-bold text-base leading-tight truncate">{cat.name}</h3>
+                      </div>
+                      <span className={`badge badge-sm badge-soft shrink-0 ${st.badgeClass}`}>
+                        {st.label}
+                      </span>
                     </div>
-                    <p className="text-sm opacity-80 line-clamp-2">{report.opis}</p>
-                    <div className="card-actions justify-between items-center mt-2 pt-2 border-t border-base-200 text-xs">
-                      {pr && <span className={`badge badge-xs ${pr.badgeClass}`}>{pr.label}</span>}
-                      <span className="opacity-60">
+
+                    <p className="text-sm opacity-80 line-clamp-2 leading-relaxed">{report.opis}</p>
+
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-base-200 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        {pr && (
+                          <span className={`badge badge-xs badge-soft ${pr.badgeClass}`}>
+                            {pr.label}
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 opacity-65 font-medium">
                         {new Date(report.created_at).toLocaleDateString('bs-BA')}
+                        <ArrowUpRight className="w-3.5 h-3.5 opacity-60 group-hover:text-primary group-hover:opacity-100 transition" />
                       </span>
                     </div>
                   </div>
@@ -302,7 +384,7 @@ export default function MapPortalPage() {
             })}
           </div>
         )}
-      </div>
+      </section>
 
       <ReportDetailModal
         report={selectedReport}

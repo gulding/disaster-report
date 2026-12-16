@@ -8,6 +8,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import { useAuth } from '../../context/AuthContext';
 import ReportCard from '../../components/ReportCard';
@@ -72,10 +73,14 @@ export default function ReportsScreen() {
   if (!user) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.emptyText}>Prijavite se da biste vidjeli svoje prijave.</Text>
-        <Text style={styles.linkText} onPress={() => router.push('/profile')}>
-          Idi na Profil
-        </Text>
+        <View style={styles.emptyCard}>
+          <Ionicons name="document-text-outline" size={40} color={Colors.primary} />
+          <Text style={styles.emptyTitle}>Nema aktivne sesije</Text>
+          <Text style={styles.emptyText}>Prijavite se da biste vidjeli svoje prijave.</Text>
+          <TouchableOpacity style={styles.ctaButton} onPress={() => router.push('/profile')}>
+            <Text style={styles.ctaText}>Idi na Profil</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -88,9 +93,13 @@ export default function ReportsScreen() {
           onPress={() => router.push('/profile')}
           activeOpacity={0.85}
         >
+          <View style={styles.anonIcon}>
+            <Ionicons name="shield-checkmark" size={18} color={Colors.primary} />
+          </View>
           <Text style={styles.anonBannerText}>
-            Koristite anonimnu sesiju. Prijavite se ili kreirajte račun kako biste trajno sačuvali svoje prijave.
+            Anonimna sesija: prijavite se ili kreirajte račun da trajno sačuvate svoje prijave.
           </Text>
+          <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
         </TouchableOpacity>
       )}
 
@@ -114,7 +123,16 @@ export default function ReportsScreen() {
         )}
         ListEmptyComponent={
           <View style={styles.centerContainer}>
-            <Text style={styles.emptyText}>Nemate prijava. Prijavite prvi problem!</Text>
+            <View style={styles.emptyCard}>
+              <Ionicons name="leaf-outline" size={38} color={Colors.primary} />
+              <Text style={styles.emptyTitle}>Još nemate prijava</Text>
+              <Text style={styles.emptyText}>
+                Pomozite svojoj zajednici — prijavite prvi problem u nekoliko sekundi.
+              </Text>
+              <TouchableOpacity style={styles.ctaButton} onPress={() => router.push('/')}>
+                <Text style={styles.ctaText}>Nova prijava</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         }
       />
@@ -129,16 +147,31 @@ const getStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.background,
     },
     anonBanner: {
-      backgroundColor: Colors.primary + '18',
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.primary + '40',
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: Colors.card,
+      borderWidth: 1,
+      borderColor: Colors.primary + '44',
+      borderRadius: 20,
+      marginHorizontal: 16,
+      marginTop: 12,
+      padding: 12,
+    },
+    anonIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 11,
+      backgroundColor: Colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     anonBannerText: {
+      flex: 1,
       color: Colors.text,
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 12.5,
+      lineHeight: 17,
+      fontWeight: '500',
     },
     list: {
       padding: 16,
@@ -151,15 +184,38 @@ const getStyles = (Colors: ThemeColors) =>
       padding: 20,
       backgroundColor: Colors.background,
     },
+    emptyCard: {
+      width: '100%',
+      backgroundColor: Colors.card,
+      borderRadius: 24,
+      padding: 28,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: Colors.border,
+    },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: Colors.text,
+      marginTop: 12,
+    },
     emptyText: {
-      fontSize: 16,
+      fontSize: 14,
       color: Colors.textSecondary,
       textAlign: 'center',
-      marginBottom: 10,
+      marginTop: 6,
+      marginBottom: 18,
+      lineHeight: 20,
     },
-    linkText: {
-      color: Colors.primary,
-      fontSize: 16,
-      fontWeight: 'bold',
+    ctaButton: {
+      backgroundColor: Colors.primary,
+      paddingHorizontal: 22,
+      paddingVertical: 12,
+      borderRadius: 16,
+    },
+    ctaText: {
+      color: Colors.primaryText,
+      fontSize: 14,
+      fontWeight: '800',
     },
   });

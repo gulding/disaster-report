@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { CustomThemeProvider, useTheme } from '../context/ThemeContext';
 import { AuthProvider } from '../context/AuthContext';
+import { useThemeColors } from '../hooks/useThemeColors';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
@@ -43,10 +44,30 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const { isDark } = useTheme();
+  const Colors = useThemeColors();
+
+  const navTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
+      primary: Colors.primary,
+      background: Colors.background,
+      card: Colors.card,
+      text: Colors.text,
+      border: Colors.border,
+    },
+  };
 
   return (
-    <NavThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <NavThemeProvider value={navTheme}>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: Colors.background },
+          headerTintColor: Colors.text,
+          headerTitleStyle: { fontWeight: '800' },
+          headerShadowVisible: false,
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ title: 'Prijava', headerBackTitle: 'Nazad' }} />
         <Stack.Screen name="register" options={{ title: 'Registracija', headerBackTitle: 'Nazad' }} />

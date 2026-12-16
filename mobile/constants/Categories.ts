@@ -1,3 +1,8 @@
+import type { ComponentProps } from 'react';
+import type { Ionicons } from '@expo/vector-icons';
+
+export type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
 export type ReportCategoryId =
   | 'rupa'
   | 'pozar'
@@ -13,7 +18,9 @@ export type ModerationStatus = 'pending' | 'approved' | 'rejected';
 export interface Category {
   id: ReportCategoryId;
   name: string;
+  shortName: string;
   icon: string;
+  ionicon: IoniconName;
   color: string;
   institution: string;
 }
@@ -46,52 +53,64 @@ export const Categories: Category[] = [
   {
     id: 'rupa',
     name: 'Rupe na cestama',
+    shortName: 'Rupe',
     icon: '🕳️',
-    color: '#E67E22',
+    ionicon: 'warning-outline',
+    color: '#EA580C',
     institution: 'Komunalno preduzeće / Direkcija za ceste',
   },
   {
     id: 'pozar',
     name: 'Požar',
+    shortName: 'Požar',
     icon: '🔥',
-    color: '#E74C3C',
+    ionicon: 'flame-outline',
+    color: '#E11D48',
     institution: 'Vatrogasna brigada / MUP',
   },
   {
     id: 'poplava',
     name: 'Poplava',
+    shortName: 'Poplava',
     icon: '🌊',
-    color: '#3498DB',
+    ionicon: 'water-outline',
+    color: '#0284C7',
     institution: 'Civilna zaštita',
   },
   {
     id: 'zemljotres',
     name: 'Zemljotres',
+    shortName: 'Zemljotres',
     icon: '🏔️',
-    color: '#8B4513',
+    ionicon: 'pulse-outline',
+    color: '#7C3AED',
     institution: 'Civilna zaštita / Seizmološki zavod',
   },
   {
     id: 'kliziste',
     name: 'Klizište',
+    shortName: 'Klizište',
     icon: '⛰️',
-    color: '#795548',
+    ionicon: 'trending-down-outline',
+    color: '#B45309',
     institution: 'Civilna zaštita / Geološki zavod',
   },
   {
     id: 'infrastruktura',
     name: 'Oštećenje infrastrukture',
+    shortName: 'Infrastruktura',
     icon: '🏗️',
-    color: '#7F8C8D',
+    ionicon: 'construct-outline',
+    color: '#475569',
     institution: 'Komunalno preduzeće / Općina',
   },
 ];
 
-export const Priorities: { id: ReportPriorityId; label: string }[] = [
-  { id: 'nizak', label: 'Nizak' },
-  { id: 'srednji', label: 'Srednji' },
-  { id: 'visok', label: 'Visok' },
-  { id: 'kritican', label: 'Kritičan' },
+export const Priorities: { id: ReportPriorityId; label: string; color: string }[] = [
+  { id: 'nizak', label: 'Nizak', color: '#64748B' },
+  { id: 'srednji', label: 'Srednji', color: '#0284C7' },
+  { id: 'visok', label: 'Visok', color: '#F97316' },
+  { id: 'kritican', label: 'Kritičan', color: '#E11D48' },
 ];
 
 export const Statuses: Record<ReportStatus, string> = {
@@ -105,3 +124,7 @@ export const ModerationLabels: Record<ModerationStatus, string> = {
   approved: 'Odobreno',
   rejected: 'Odbijeno',
 };
+
+export function getCategory(id: string): Category {
+  return Categories.find((c) => c.id === id) ?? Categories[Categories.length - 1];
+}

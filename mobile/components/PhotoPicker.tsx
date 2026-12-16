@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Image, StyleSheet, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../hooks/useThemeColors';
 import { MAX_PHOTOS } from '../lib/validation';
 
@@ -72,19 +73,25 @@ export default function PhotoPicker({ photos, onPhotosChange }: Props) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Fotografije (opcionalno, max {MAX_PHOTOS})</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>Fotografije</Text>
+        <Text style={styles.count}>
+          {photos.length}/{MAX_PHOTOS} (opcionalno)
+        </Text>
+      </View>
       <View style={styles.photoContainer}>
         {photos.map((uri, index) => (
           <View key={index} style={styles.photoWrapper}>
             <Image source={{ uri }} style={styles.photo} />
             <TouchableOpacity style={styles.deleteButton} onPress={() => removePhoto(index)}>
-              <Text style={styles.deleteText}>X</Text>
+              <Ionicons name="close" size={14} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         ))}
         {photos.length < MAX_PHOTOS && (
-          <TouchableOpacity style={styles.addButton} onPress={handleAddPhoto}>
-            <Text style={styles.addButtonText}>+ Dodaj</Text>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddPhoto} activeOpacity={0.8}>
+            <Ionicons name="camera-outline" size={24} color={Colors.primary} />
+            <Text style={styles.addButtonText}>Dodaj</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -95,58 +102,67 @@ export default function PhotoPicker({ photos, onPhotosChange }: Props) {
 const getStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      marginVertical: 10,
+      marginTop: 4,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 10,
     },
     title: {
-      fontSize: 16,
-      fontWeight: 'bold',
+      fontSize: 15,
+      fontWeight: '700',
       color: Colors.text,
-      marginBottom: 10,
+    },
+    count: {
+      fontSize: 12,
+      color: Colors.textSecondary,
     },
     photoContainer: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 10,
+      gap: 12,
     },
     photoWrapper: {
-      width: 80,
-      height: 80,
-      borderRadius: 8,
+      width: 88,
+      height: 88,
+      borderRadius: 18,
       position: 'relative',
     },
     photo: {
       width: '100%',
       height: '100%',
-      borderRadius: 8,
+      borderRadius: 18,
     },
     deleteButton: {
       position: 'absolute',
-      top: -5,
-      right: -5,
+      top: -6,
+      right: -6,
       backgroundColor: Colors.error,
-      width: 20,
-      height: 20,
-      borderRadius: 10,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
       justifyContent: 'center',
       alignItems: 'center',
-    },
-    deleteText: {
-      color: 'white',
-      fontSize: 12,
-      fontWeight: 'bold',
+      borderWidth: 2,
+      borderColor: Colors.card,
     },
     addButton: {
-      width: 80,
-      height: 80,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: Colors.border,
+      width: 88,
+      height: 88,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      borderColor: Colors.primary + '55',
       borderStyle: 'dashed',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: Colors.card,
+      gap: 4,
+      backgroundColor: Colors.primarySoft,
     },
     addButtonText: {
-      color: Colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+      color: Colors.primary,
     },
   });
