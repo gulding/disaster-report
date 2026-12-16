@@ -12,9 +12,17 @@ import type {
 } from './domain';
 
 const PUBLIC_COLS =
-  'id, kategorija, opis, latitude, longitude, status, prioritet, photos, nadlezna_institucija, created_at';
+  'id, kategorija, opis, latitude, longitude, status, prioritet, photos, nadlezna_institucija, created_at, updated_at';
 const FALLBACK_PUBLIC_COLS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, photos, created_at';
+
+export const REPORTS_UPDATED_EVENT = 'bih:reports-updated';
+
+export function notifyReportsUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(REPORTS_UPDATED_EVENT));
+  }
+}
 
 export async function fetchPublicReports(): Promise<Report[]> {
   const { data, error } = await supabase
@@ -49,6 +57,89 @@ export async function fetchPublicStatusHistory(reportId: string): Promise<Status
 
   if (!direct.error) return (direct.data ?? []) as StatusHistoryEntry[];
   return [];
+}
+
+export async function fetchResolvedNotificationData(userId: string | null): Promise<{
+  reports: Report[];
+  ownReportIds: Set<string>;
+  historyByReportId: Map<string, StatusHistoryEntry>;
+}> {
+  let publicResolved: Report[] = [];
+  const pubRes = await supabase
+    .from('public_reports')
+    .select(PUBLIC_COLS)
+    .eq('status', 'rijeseno')
+    .order('updated_at', { ascending: false })
+    .limit(25);
+
+  if (!pubRes.error) {
+    publicResolved = (pubRes.data ?? []) as Report[];
+  } else {
+    const fallback = await supabase
+      .from('reports')
+      .select(FALLBACK_PUBLIC_COLS)
+      .eq('status', 'rijeseno')
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (!fallback.error) {
+      publicResolved = (fallback.data ?? []) as Report[];
+    }
+  }
+
+  const ownReportIds = new Set<string>();
+  const mergedReports: Report[] = [...publicResolved];
+
+  if (userId) {
+    const ownRes = await supabase
+      .from('reports')
+      .select(PUBLIC_COLS)
+      .eq('user_id', userId)
+      .eq('status', 'rijeseno')
+      .order('updated_at', { ascending: false })
+      .limit(25);
+
+    if (!ownRes.error && ownRes.data) {
+      for (const r of ownRes.data as Report[]) {
+        ownReportIds.add(r.id);
+        mergedReports.push(r);
+      }
+    } else if (ownRes.error) {
+      const ownFallback = await supabase
+        .from('reports')
+        .select(FALLBACK_PUBLIC_COLS)
+        .eq('user_id', userId)
+        .eq('status', 'rijeseno')
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (!ownFallback.error && ownFallback.data) {
+        for (const r of ownFallback.data as Report[]) {
+          ownReportIds.add(r.id);
+          mergedReports.push(r);
+        }
+      }
+    }
+  }
+
+  const uniqueIds = Array.from(new Set(mergedReports.map((r) => r.id)));
+  const historyByReportId = new Map<string, StatusHistoryEntry>();
+
+  if (uniqueIds.length > 0) {
+    const histRes = await supabase
+      .from('public_status_history')
+      .select('id, report_id, old_status, new_status, komentar, changed_at')
+      .in('report_id', uniqueIds)
+      .eq('new_status', 'rijeseno')
+      .order('changed_at', { ascending: false });
+
+    const rows = !histRes.error ? ((histRes.data ?? []) as StatusHistoryEntry[]) : [];
+    for (const entry of rows) {
+      if (!historyByReportId.has(entry.report_id)) {
+        historyByReportId.set(entry.report_id, entry);
+      }
+    }
+  }
+
+  return { reports: mergedReports, ownReportIds, historyByReportId };
 }
 
 export async function fetchAllReportsForModeration(): Promise<Report[]> {
@@ -104,6 +195,7 @@ export async function updateReportModeration(
     .single();
 
   if (error) throw error;
+  notifyReportsUpdated();
   return data as Report;
 }
 

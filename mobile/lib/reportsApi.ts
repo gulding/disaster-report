@@ -15,13 +15,13 @@ import type {
 } from '../constants/Categories';
 
 const PUBLIC_REPORT_COLUMNS =
-  'id, kategorija, opis, latitude, longitude, status, prioritet, nadlezna_institucija, photos, created_at';
+  'id, kategorija, opis, latitude, longitude, status, prioritet, nadlezna_institucija, photos, created_at, updated_at';
 
 const LEGACY_REPORT_COLUMNS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, photos, created_at';
 
 const OWN_REPORT_COLUMNS =
-  'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, nadlezna_institucija, photos, created_at';
+  'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, nadlezna_institucija, photos, created_at, updated_at';
 
 function isMissingViewError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -38,7 +38,8 @@ function isMissingColumnError(error: { code?: string; message?: string } | null)
     error.code === '42703' ||
     Boolean(
       error.message?.includes('moderation_status') ||
-        error.message?.includes('nadlezna_institucija')
+        error.message?.includes('nadlezna_institucija') ||
+        error.message?.includes('updated_at')
     )
   );
 }
@@ -168,6 +169,89 @@ export async function fetchReportHistory(reportId: string): Promise<StatusHistor
   }
 
   return [];
+}
+
+export async function fetchResolvedNotificationData(userId: string | null): Promise<{
+  reports: Report[];
+  ownReportIds: Set<string>;
+  historyByReportId: Map<string, StatusHistoryEntry>;
+}> {
+  let publicResolved: Report[] = [];
+  const pubRes = await supabase
+    .from('public_reports')
+    .select(PUBLIC_REPORT_COLUMNS)
+    .eq('status', 'rijeseno')
+    .order('updated_at', { ascending: false })
+    .limit(25);
+
+  if (!pubRes.error) {
+    publicResolved = (pubRes.data ?? []) as Report[];
+  } else {
+    const fallback = await supabase
+      .from('reports')
+      .select(LEGACY_REPORT_COLUMNS)
+      .eq('status', 'rijeseno')
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (!fallback.error) {
+      publicResolved = (fallback.data ?? []) as Report[];
+    }
+  }
+
+  const ownReportIds = new Set<string>();
+  const mergedReports: Report[] = [...publicResolved];
+
+  if (userId) {
+    const ownRes = await supabase
+      .from('reports')
+      .select(OWN_REPORT_COLUMNS)
+      .eq('user_id', userId)
+      .eq('status', 'rijeseno')
+      .order('updated_at', { ascending: false })
+      .limit(25);
+
+    if (!ownRes.error && ownRes.data) {
+      for (const r of ownRes.data as Report[]) {
+        ownReportIds.add(r.id);
+        mergedReports.push(r);
+      }
+    } else if (ownRes.error) {
+      const ownFallback = await supabase
+        .from('reports')
+        .select(LEGACY_REPORT_COLUMNS)
+        .eq('user_id', userId)
+        .eq('status', 'rijeseno')
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (!ownFallback.error && ownFallback.data) {
+        for (const r of ownFallback.data as Report[]) {
+          ownReportIds.add(r.id);
+          mergedReports.push(r);
+        }
+      }
+    }
+  }
+
+  const uniqueIds = Array.from(new Set(mergedReports.map((r) => r.id)));
+  const historyByReportId = new Map<string, StatusHistoryEntry>();
+
+  if (uniqueIds.length > 0) {
+    const histRes = await supabase
+      .from('public_status_history')
+      .select('id, report_id, old_status, new_status, komentar, changed_at')
+      .in('report_id', uniqueIds)
+      .eq('new_status', 'rijeseno')
+      .order('changed_at', { ascending: false });
+
+    const rows = !histRes.error ? ((histRes.data ?? []) as StatusHistoryEntry[]) : [];
+    for (const entry of rows) {
+      if (!historyByReportId.has(entry.report_id)) {
+        historyByReportId.set(entry.report_id, entry);
+      }
+    }
+  }
+
+  return { reports: mergedReports, ownReportIds, historyByReportId };
 }
 
 export interface SubmitReportParams {

@@ -38,6 +38,7 @@ export interface Report {
   nadlezna_institucija?: string | null;
   photos: string[] | null;
   created_at: string;
+  updated_at?: string | null;
 }
 
 export interface StatusHistoryEntry {

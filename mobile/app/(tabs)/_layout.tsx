@@ -3,6 +3,7 @@ import React from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import NotificationBellButton from '../../components/NotificationBellButton';
 
 export default function TabLayout() {
   const Colors = useThemeColors();
@@ -25,6 +26,7 @@ export default function TabLayout() {
           fontWeight: '800',
           fontSize: 19,
         },
+        headerRight: () => <NotificationBellButton />,
         tabBarStyle: {
           backgroundColor: Colors.card,
           borderTopColor: Colors.border,

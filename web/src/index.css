@@ -83,3 +83,133 @@
   z-index: 10;
   font-family: inherit;
 }
+
+/* Prevent page scroll underneath modal dialogs without mutating html/body overflow */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Right-side Bento Notification Sidebar Drawer (top-layer <dialog> + scroll-snap swipe) */
+@property --drawer-backdrop {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.NotifDrawer {
+  --drawer-width: min(26rem, 90dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.NotifDrawer::backdrop {
+  background: #061410;
+  opacity: calc(var(--drawer-backdrop) * 0.48);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.NotifDrawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: 100% var(--drawer-width);
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  height: 100svh;
+}
+
+.NotifDrawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .NotifDrawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.NotifDrawer-scroller::before {
+  content: '';
+  scroll-snap-align: start;
+  scroll-initial-target: nearest;
+}
+
+.NotifDrawer-sheet {
+  height: 100svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-align: end;
+}
+
+@supports (animation-timeline: scroll()) {
+  .NotifDrawer {
+    timeline-scope: --notif-drawer-fade;
+    animation: fade-notif-backdrop linear both;
+    animation-timeline: --notif-drawer-fade;
+  }
+
+  .NotifDrawer-scroller {
+    scroll-timeline: --notif-drawer-fade x;
+  }
+
+  @keyframes fade-notif-backdrop {
+    0% {
+      --drawer-backdrop: 0;
+    }
+    100% {
+      --drawer-backdrop: 1;
+    }
+  }
+}
+
+/* Non-intrusive top-layer toast stack using popover="manual" */
+.NotifToastRegion[popover] {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  max-width: min(24rem, calc(100vw - 2rem));
+  opacity: 0;
+  transform: translateY(0.75rem);
+  transition: opacity 0.22s ease, transform 0.22s ease, display 0.22s ease, overlay 0.22s ease;
+  transition-behavior: allow-discrete;
+}
+
+.NotifToastRegion[popover]:popover-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .NotifToastRegion[popover]:popover-open {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .NotifToastRegion[popover] {
+    transform: none;
+    transition: none;
+  }
+}

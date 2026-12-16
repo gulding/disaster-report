@@ -2,6 +2,8 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { CustomThemeProvider, useTheme } from '../context/ThemeContext';
 import { AuthProvider } from '../context/AuthContext';
+import { NotificationsProvider } from '../context/NotificationsContext';
+import NotificationSidebar from '../components/NotificationSidebar';
 import { useThemeColors } from '../hooks/useThemeColors';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -36,7 +38,9 @@ export default function RootLayout() {
   return (
     <CustomThemeProvider>
       <AuthProvider>
-        <RootLayoutNav />
+        <NotificationsProvider>
+          <RootLayoutNav />
+        </NotificationsProvider>
       </AuthProvider>
     </CustomThemeProvider>
   );
@@ -76,6 +80,7 @@ function RootLayoutNav() {
           options={{ presentation: 'modal', headerShown: true, title: 'Detalji prijave' }}
         />
       </Stack>
+      <NotificationSidebar />
     </NavThemeProvider>
   );
 }

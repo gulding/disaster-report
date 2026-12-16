@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Map, PlusCircle, ShieldCheck, Sun, Moon, LogOut, Menu } from 'lucide-react';
+import { Map, PlusCircle, ShieldCheck, Sun, Moon, LogOut, Menu, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationsContext';
+import { formatBadgeCount } from '../lib/notifications';
 
 export default function Navbar() {
   const location = useLocation();
   const { user, isAnonymous, role, signOut } = useAuth();
+  const { unreadCount, isOpen: notifOpen, toggleSidebar } = useNotifications();
+  const badgeText = formatBadgeCount(unreadCount);
   const [theme, setTheme] = useState<'bih-light' | 'bih-dark'>(() => {
     const saved = localStorage.getItem('bih_theme');
     if (saved === 'bih-dark' || saved === 'bih-light') return saved;
@@ -89,6 +93,39 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar-end gap-2">
+          <div className="indicator">
+            {unreadCount > 0 && (
+              <span
+                className="indicator-item badge badge-accent badge-xs font-extrabold px-1.5 min-w-5 h-5 rounded-full shadow-xs pointer-events-none"
+                aria-hidden="true"
+              >
+                {badgeText}
+              </span>
+            )}
+            <button
+              id="notif-drawer-trigger"
+              type="button"
+              onClick={toggleSidebar}
+              className={`btn btn-ghost btn-circle btn-sm ${
+                notifOpen ? 'bg-primary/15 text-primary' : 'bg-base-200/70'
+              }`}
+              title={
+                unreadCount > 0
+                  ? `Obavještenja (${unreadCount} nepročitanih)`
+                  : 'Obavještenja o riješenim prijavama'
+              }
+              aria-label={
+                unreadCount > 0
+                  ? `Obavještenja, ${unreadCount} nepročitanih`
+                  : 'Otvori obavještenja'
+              }
+              aria-expanded={notifOpen}
+              aria-controls="notif-drawer"
+            >
+              <Bell className="w-4 h-4" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={toggleTheme}

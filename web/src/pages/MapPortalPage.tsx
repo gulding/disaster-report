@@ -24,7 +24,11 @@ import {
   type ReportStatus,
   type StatusHistoryEntry,
 } from '../lib/domain';
-import { fetchPublicReports, fetchPublicStatusHistory } from '../lib/reportsApi';
+import {
+  fetchPublicReports,
+  fetchPublicStatusHistory,
+  REPORTS_UPDATED_EVENT,
+} from '../lib/reportsApi';
 import { getPhotoPublicUrl } from '../lib/supabase';
 import { ReportMap } from '../components/ReportMap';
 import ReportDetailModal from '../components/ReportDetailModal';
@@ -78,6 +82,9 @@ export default function MapPortalPage() {
 
   useEffect(() => {
     void load();
+    const onUpdated = () => void load();
+    window.addEventListener(REPORTS_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(REPORTS_UPDATED_EVENT, onUpdated);
   }, [load]);
 
   // Auto-open shared `?report=<id>` deep-link once reports have loaded
