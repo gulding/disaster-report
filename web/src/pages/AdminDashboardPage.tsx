@@ -13,12 +13,17 @@ import {
   Clock,
   Activity,
   AlertTriangle,
+  Download,
+  BarChart3,
+  ThumbsUp,
+  MapPin,
 } from 'lucide-react';
 import CategoryIcon from '../components/CategoryIcon';
 import { useAuth } from '../context/AuthContext';
 import {
   CATEGORIES,
   computeStats,
+  extractMunicipalities,
   filterReports,
   formatStatusText,
   getCategoryMeta,
@@ -33,6 +38,11 @@ import {
   type ReportStatus,
   type StatusHistoryEntry,
 } from '../lib/domain';
+import {
+  buildReportsCsv,
+  computeAdminAnalytics,
+  formatResolutionDurationBs,
+} from '../lib/analytics';
 import {
   banUser,
   deleteSpamReport,
@@ -62,6 +72,8 @@ export default function AdminDashboardPage() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<ReportCategoryId | 'all'>('all');
   const [priorityFilter, setPriorityFilter] = useState<ReportPriorityId | 'all'>('all');
+  const [municipalityFilter, setMunicipalityFilter] = useState<string>('all');
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   // Triage modal state
   const [editing, setEditing] = useState<Report | null>(null);
@@ -214,6 +226,8 @@ export default function AdminDashboardPage() {
   };
 
   const stats = useMemo(() => computeStats(reports), [reports]);
+  const analytics = useMemo(() => computeAdminAnalytics(reports), [reports]);
+  const municipalities = useMemo(() => extractMunicipalities(reports), [reports]);
 
   const visibleReports = useMemo(() => {
     const base =
@@ -228,8 +242,22 @@ export default function AdminDashboardPage() {
       category: categoryFilter,
       status: 'all',
       priority: priorityFilter,
+      municipality: municipalityFilter,
     });
-  }, [reports, activeTab, query, categoryFilter, priorityFilter]);
+  }, [reports, activeTab, query, categoryFilter, priorityFilter, municipalityFilter]);
+
+  const handleExportCsv = () => {
+    const csv = buildReportsCsv(visibleReports);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prijavi-problem-bih-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   if (!authReady) {
     return (
@@ -346,16 +374,105 @@ export default function AdminDashboardPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-soft btn-primary btn-sm rounded-full gap-2 px-4 self-start sm:self-center"
-          onClick={() => void loadData()}
-          disabled={loading}
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Osvježi red
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <button
+            type="button"
+            className={`btn btn-sm rounded-full gap-1.5 px-4 ${
+              showAnalytics ? 'btn-primary' : 'btn-ghost bg-base-200/80'
+            }`}
+            onClick={() => setShowAnalytics((v) => !v)}
+          >
+            <BarChart3 className="w-4 h-4" />
+            Analitika
+          </button>
+          <button
+            type="button"
+            className="btn btn-soft btn-secondary btn-sm rounded-full gap-1.5 px-4"
+            onClick={handleExportCsv}
+            disabled={visibleReports.length === 0}
+          >
+            <Download className="w-4 h-4" />
+            Izvezi CSV ({visibleReports.length})
+          </button>
+          <button
+            type="button"
+            className="btn btn-soft btn-primary btn-sm rounded-full gap-2 px-4"
+            onClick={() => void loadData()}
+            disabled={loading}
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Osvježi red
+          </button>
+        </div>
       </div>
+
+      {/* Collapsible Bento Analytics Panel */}
+      {showAnalytics && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-4 rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-4">
+            <h2 className="font-extrabold text-base flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-primary" />
+              Ključni pokazatelji
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-base-200/75 p-3.5">
+                <span className="text-[11px] font-bold opacity-65 block">
+                  Prosječno rješavanje
+                </span>
+                <span className="text-xl font-black text-primary mt-1 block">
+                  {formatResolutionDurationBs(analytics.avgResolutionHours)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-base-200/75 p-3.5">
+                <span className="text-[11px] font-bold opacity-65 block">Potvrde građana</span>
+                <span className="text-xl font-black text-accent mt-1 block">
+                  {analytics.totalConfirmations}
+                </span>
+              </div>
+            </div>
+            {analytics.byMunicipality.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-bold uppercase tracking-wide opacity-65 block">
+                  Najaktivnije općine / gradovi
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {analytics.byMunicipality.map((m) => (
+                    <span
+                      key={m.name}
+                      className="badge badge-soft badge-primary rounded-full font-semibold gap-1 py-2.5 px-3"
+                    >
+                      {m.name}
+                      <strong className="ml-0.5">{m.count}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-8 rounded-3xl bg-base-100 border border-base-300 p-5 shadow-xs space-y-3">
+            <h2 className="font-extrabold text-base">Prijave po kategorijama</h2>
+            <div className="space-y-2.5">
+              {analytics.byCategory.map((c) => (
+                <div key={c.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold">{c.name}</span>
+                    <span className="opacity-70">
+                      {c.total} ukupno • {c.resolved} riješeno
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-base-200 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${c.pct}%`, backgroundColor: c.color }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 4-Column Bento KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -493,6 +610,21 @@ export default function AdminDashboardPage() {
                 </option>
               ))}
             </select>
+            {municipalities.length > 0 && (
+              <select
+                className="select select-bordered select-sm rounded-2xl bg-base-200/40"
+                value={municipalityFilter}
+                onChange={(e) => setMunicipalityFilter(e.target.value)}
+                aria-label="Filter općine"
+              >
+                <option value="all">Sve općine</option>
+                {municipalities.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         )}
       </div>
@@ -592,10 +724,16 @@ export default function AdminDashboardPage() {
                             )}
                             <div>
                               <div className="font-bold text-sm">{cat.name}</div>
-                              <div className="flex items-center gap-1 mt-0.5">
+                              <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                                 {pr && (
                                   <span className={`badge badge-xs badge-soft ${pr.badgeClass}`}>
                                     {pr.label}
+                                  </span>
+                                )}
+                                {(report.confirmations_count ?? 0) > 0 && (
+                                  <span className="badge badge-xs badge-soft badge-primary gap-0.5 font-bold">
+                                    <ThumbsUp className="w-2.5 h-2.5" />
+                                    {report.confirmations_count}
                                   </span>
                                 )}
                                 {authorBanned && (
@@ -609,6 +747,12 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="max-w-xs">
                           <p className="text-xs line-clamp-2">{report.opis}</p>
+                          {report.adresa && (
+                            <p className="text-[11px] text-primary font-medium flex items-center gap-1 mt-0.5 truncate">
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{report.adresa}</span>
+                            </p>
+                          )}
                           <p className="text-[11px] opacity-60 mt-0.5">
                             {report.nadlezna_institucija || cat.institution}
                           </p>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, MapPin, Building2, Clock, Share2, Check } from 'lucide-react';
+import { X, MapPin, Building2, Clock, Share2, Check, ThumbsUp } from 'lucide-react';
 import {
   formatStatusText,
   getCategoryMeta,
@@ -15,6 +15,9 @@ import CategoryIcon from './CategoryIcon';
 interface Props {
   report: Report | null;
   history?: StatusHistoryEntry[];
+  confirmed?: boolean;
+  confirming?: boolean;
+  onToggleConfirm?: (report: Report) => void;
   onClose: () => void;
 }
 
@@ -24,7 +27,14 @@ const STEP_INDEX: Record<Report['status'], number> = {
   rijeseno: 3,
 };
 
-export default function ReportDetailModal({ report, history = [], onClose }: Props) {
+export default function ReportDetailModal({
+  report,
+  history = [],
+  confirmed = false,
+  confirming = false,
+  onToggleConfirm,
+  onClose,
+}: Props) {
   const [copied, setCopied] = useState(false);
 
   if (!report) return null;
@@ -91,15 +101,37 @@ export default function ReportDetailModal({ report, history = [], onClose }: Pro
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 mt-4">
-          <span className={`badge badge-soft ${status.badgeClass} font-bold`}>{status.label}</span>
-          {priority && (
-            <span className={`badge badge-soft ${priority.badgeClass} font-bold`}>
-              Prioritet: {priority.label}
-            </span>
-          )}
-          {mod && report.moderation_status !== 'approved' && (
-            <span className={`badge badge-outline ${mod.badgeClass}`}>{mod.label}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
+          <div className="flex flex-wrap gap-2">
+            <span className={`badge badge-soft ${status.badgeClass} font-bold`}>{status.label}</span>
+            {priority && (
+              <span className={`badge badge-soft ${priority.badgeClass} font-bold`}>
+                Prioritet: {priority.label}
+              </span>
+            )}
+            {report.opcina && (
+              <span className="badge badge-soft badge-primary font-bold">{report.opcina}</span>
+            )}
+            {mod && report.moderation_status !== 'approved' && (
+              <span className={`badge badge-outline ${mod.badgeClass}`}>{mod.label}</span>
+            )}
+          </div>
+
+          {onToggleConfirm && (
+            <button
+              type="button"
+              disabled={confirming}
+              onClick={() => onToggleConfirm(report)}
+              className={`btn btn-sm rounded-full gap-1.5 ${
+                confirmed ? 'btn-primary shadow-xs' : 'btn-soft btn-primary'
+              }`}
+            >
+              <ThumbsUp className="w-3.5 h-3.5" />
+              <span>{confirmed ? 'Potvrđeno' : 'Potvrdi problem'}</span>
+              <span className="badge badge-xs bg-base-100/80 text-base-content border-0 font-extrabold">
+                {report.confirmations_count ?? 0}
+              </span>
+            </button>
           )}
         </div>
 
@@ -119,11 +151,18 @@ export default function ReportDetailModal({ report, history = [], onClose }: Pro
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="bg-base-200 rounded-2xl p-3.5 flex items-center gap-2.5">
-              <MapPin className="w-4 h-4 text-primary shrink-0" />
-              <span className="font-semibold">
-                {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
-              </span>
+            <div className="bg-base-200 rounded-2xl p-3.5 flex items-start gap-2.5">
+              <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="font-semibold block truncate">
+                  {report.adresa || `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`}
+                </span>
+                {report.adresa && (
+                  <span className="text-[11px] opacity-60 font-mono block mt-0.5">
+                    {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="bg-base-200 rounded-2xl p-3.5 flex items-center gap-2.5">
               <Building2 className="w-4 h-4 text-primary shrink-0" />

@@ -13,9 +13,16 @@ interface LocationCoords {
 interface Props {
   location: LocationCoords | null;
   onLocationChange: (loc: LocationCoords) => void;
+  addressLabel?: string | null;
+  geocoding?: boolean;
 }
 
-export default function LocationPicker({ location, onLocationChange }: Props) {
+export default function LocationPicker({
+  location,
+  onLocationChange,
+  addressLabel,
+  geocoding = false,
+}: Props) {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
   const [loading, setLoading] = useState(false);
@@ -131,11 +138,20 @@ export default function LocationPicker({ location, onLocationChange }: Props) {
             style={styles.map}
           />
           <View style={styles.coordBar}>
-            <Text style={styles.coordText}>
-              {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
-              {accuracyMeters !== null ? ` (±${accuracyMeters} m)` : ' • ručno'}
-            </Text>
-            <Text style={styles.hintText}>Dodirnite mapu ili prevucite pin</Text>
+            {geocoding ? (
+              <Text style={styles.addressText}>Prepoznajem adresu...</Text>
+            ) : addressLabel ? (
+              <Text style={styles.addressText} numberOfLines={1}>
+                {addressLabel}
+              </Text>
+            ) : null}
+            <View style={styles.coordSubRow}>
+              <Text style={styles.coordText}>
+                {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
+                {accuracyMeters !== null ? ` (±${accuracyMeters} m)` : ' • ručno'}
+              </Text>
+              <Text style={styles.hintText}>Dodirnite mapu ili prevucite pin</Text>
+            </View>
           </View>
         </View>
       ) : (
@@ -209,6 +225,14 @@ const getStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.surfaceAlt,
       paddingHorizontal: 12,
       paddingVertical: 8,
+      gap: 3,
+    },
+    addressText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.primary,
+    },
+    coordSubRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',

@@ -36,6 +36,9 @@ export interface Report {
   prioritet: ReportPriorityId;
   moderation_status?: ModerationStatus;
   nadlezna_institucija?: string | null;
+  adresa?: string | null;
+  opcina?: string | null;
+  confirmations_count?: number | null;
   photos: string[] | null;
   created_at: string;
   updated_at?: string | null;

@@ -45,8 +45,23 @@ export default function ReportCard({ report, onPress }: Props) {
           {report.opis}
         </Text>
 
+        {report.adresa ? (
+          <View style={styles.addressRow}>
+            <Ionicons name="location-outline" size={14} color={Colors.primary} />
+            <Text style={styles.addressText} numberOfLines={1}>
+              {report.adresa}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.footer}>
           <StatusBadge status={report.status} />
+          {(report.confirmations_count ?? 0) > 0 && (
+            <View style={styles.confirmPill}>
+              <Ionicons name="thumbs-up" size={12} color={Colors.primary} />
+              <Text style={styles.confirmText}>{report.confirmations_count}</Text>
+            </View>
+          )}
           {modStatus && modStatus !== 'approved' && (
             <View
               style={[
@@ -115,7 +130,33 @@ const getStyles = (Colors: ThemeColors) =>
       fontSize: 14,
       color: Colors.text,
       lineHeight: 20,
-      marginBottom: 12,
+      marginBottom: 8,
+    },
+    addressRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 10,
+    },
+    addressText: {
+      flex: 1,
+      fontSize: 12,
+      color: Colors.textSecondary,
+      fontWeight: '600',
+    },
+    confirmPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: Colors.primarySoft,
+    },
+    confirmText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: Colors.primary,
     },
     footer: {
       flexDirection: 'row',

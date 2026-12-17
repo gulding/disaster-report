@@ -14,11 +14,17 @@ import type {
   StatusHistoryEntry,
 } from '../constants/Categories';
 
+const PUBLIC_REPORT_COLUMNS_V5 =
+  'id, kategorija, opis, latitude, longitude, status, prioritet, nadlezna_institucija, photos, created_at, updated_at, adresa, opcina, confirmations_count';
+
 const PUBLIC_REPORT_COLUMNS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, nadlezna_institucija, photos, created_at, updated_at';
 
 const LEGACY_REPORT_COLUMNS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, photos, created_at';
+
+const OWN_REPORT_COLUMNS_V5 =
+  'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, nadlezna_institucija, photos, created_at, updated_at, adresa, opcina, confirmations_count';
 
 const OWN_REPORT_COLUMNS =
   'id, user_id, kategorija, opis, latitude, longitude, status, prioritet, moderation_status, nadlezna_institucija, photos, created_at, updated_at';
@@ -39,7 +45,10 @@ function isMissingColumnError(error: { code?: string; message?: string } | null)
     Boolean(
       error.message?.includes('moderation_status') ||
         error.message?.includes('nadlezna_institucija') ||
-        error.message?.includes('updated_at')
+        error.message?.includes('updated_at') ||
+        error.message?.includes('adresa') ||
+        error.message?.includes('opcina') ||
+        error.message?.includes('confirmations_count')
     )
   );
 }
@@ -66,6 +75,15 @@ async function readLocalPhotoBytes(uri: string): Promise<ArrayBuffer> {
 }
 
 export async function fetchPublicReports(): Promise<Report[]> {
+  const v5 = await supabase
+    .from('public_reports')
+    .select(PUBLIC_REPORT_COLUMNS_V5)
+    .order('created_at', { ascending: false });
+
+  if (!v5.error) {
+    return (v5.data ?? []) as Report[];
+  }
+
   const { data, error } = await supabase
     .from('public_reports')
     .select(PUBLIC_REPORT_COLUMNS)
@@ -88,6 +106,16 @@ export async function fetchPublicReports(): Promise<Report[]> {
 }
 
 export async function fetchUserReports(userId: string): Promise<Report[]> {
+  const v5 = await supabase
+    .from('reports')
+    .select(OWN_REPORT_COLUMNS_V5)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (!v5.error) {
+    return (v5.data ?? []) as Report[];
+  }
+
   const { data, error } = await supabase
     .from('reports')
     .select(OWN_REPORT_COLUMNS)
@@ -112,6 +140,16 @@ export async function fetchUserReports(userId: string): Promise<Report[]> {
 }
 
 export async function fetchReportById(id: string): Promise<Report | null> {
+  const ownV5 = await supabase
+    .from('reports')
+    .select(OWN_REPORT_COLUMNS_V5)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!ownV5.error && ownV5.data) {
+    return ownV5.data as Report;
+  }
+
   const ownAttempt = await supabase
     .from('reports')
     .select(OWN_REPORT_COLUMNS)
@@ -133,6 +171,16 @@ export async function fetchReportById(id: string): Promise<Report | null> {
     }
   }
 
+  const pubV5 = await supabase
+    .from('public_reports')
+    .select(PUBLIC_REPORT_COLUMNS_V5)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!pubV5.error && pubV5.data) {
+    return pubV5.data as Report;
+  }
+
   const publicAttempt = await supabase
     .from('public_reports')
     .select(PUBLIC_REPORT_COLUMNS)
@@ -144,6 +192,49 @@ export async function fetchReportById(id: string): Promise<Report | null> {
   }
 
   return null;
+}
+
+export async function hasUserConfirmedReport(reportId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('report_confirmations')
+    .select('report_id')
+    .eq('report_id', reportId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  return !error && Boolean(data);
+}
+
+export async function toggleReportConfirmation(
+  reportId: string,
+  userId: string,
+  currentlyConfirmed: boolean
+): Promise<{ confirmed: boolean; delta: 1 | -1 }> {
+  if (currentlyConfirmed) {
+    const { error } = await supabase
+      .from('report_confirmations')
+      .delete()
+      .eq('report_id', reportId)
+      .eq('user_id', userId);
+    if (error) {
+      throw new Error('Uklanjanje potvrde nije uspjelo.');
+    }
+    return { confirmed: false, delta: -1 };
+  }
+
+  const { error } = await supabase
+    .from('report_confirmations')
+    .insert({ report_id: reportId, user_id: userId });
+
+  if (error) {
+    if (error.code === '23505') {
+      return { confirmed: true, delta: 1 };
+    }
+    throw new Error(
+      'Potvrđivanje prijava zahtijeva da je u Supabase primijenjena migracija 005.'
+    );
+  }
+  return { confirmed: true, delta: 1 };
 }
 
 export async function fetchReportHistory(reportId: string): Promise<StatusHistoryEntry[]> {
@@ -261,6 +352,8 @@ export interface SubmitReportParams {
   description: string;
   priority: ReportPriorityId;
   location: { latitude: number; longitude: number };
+  adresa?: string | null;
+  opcina?: string | null;
   photos: string[];
 }
 
@@ -365,20 +458,35 @@ async function submitViaSupabaseDirect(
       uploadedPaths.push(filePath);
     }
 
-    // 3. Insert report into database
-    const { error: insertError } = await supabase
+    // 3. Insert report into database (with graceful fallback before migration 005)
+    const basePayload = {
+      user_id: params.user.id,
+      kategorija: params.category,
+      opis: params.description.trim(),
+      latitude: params.location.latitude,
+      longitude: params.location.longitude,
+      prioritet: params.priority,
+      photos: uploadedPaths,
+    };
+
+    let { error: insertError } = await supabase
       .from('reports')
       .insert({
-        user_id: params.user.id,
-        kategorija: params.category,
-        opis: params.description.trim(),
-        latitude: params.location.latitude,
-        longitude: params.location.longitude,
-        prioritet: params.priority,
-        photos: uploadedPaths,
+        ...basePayload,
+        ...(params.adresa ? { adresa: params.adresa.trim().slice(0, 200) } : {}),
+        ...(params.opcina ? { opcina: params.opcina.trim().slice(0, 100) } : {}),
       })
       .select('id')
       .single();
+
+    if (insertError && isMissingColumnError(insertError)) {
+      const retry = await supabase
+        .from('reports')
+        .insert(basePayload)
+        .select('id')
+        .single();
+      insertError = retry.error;
+    }
 
     if (insertError) {
       if (insertError.message?.includes('USER_BANNED')) {

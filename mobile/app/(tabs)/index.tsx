@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,11 +12,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import { useAuth } from '../../context/AuthContext';
+import { useOfflineQueue } from '../../context/OfflineQueueContext';
 import CategoryPicker from '../../components/CategoryPicker';
 import LocationPicker from '../../components/LocationPicker';
 import PhotoPicker from '../../components/PhotoPicker';
 import {
   Priorities,
+  type Report,
   type ReportCategoryId,
   type ReportPriorityId,
 } from '../../constants/Categories';
@@ -25,19 +27,31 @@ import {
   MAX_DESCRIPTION_LENGTH,
   validateReportInput,
 } from '../../lib/validation';
-import { fetchPublicReports, submitReport } from '../../lib/reportsApi';
+import {
+  fetchPublicReports,
+  submitReport,
+  toggleReportConfirmation,
+} from '../../lib/reportsApi';
+import { findNearbyDuplicates, reverseGeocodeBiH } from '../../lib/geo';
+import { isLikelyNetworkError } from '../../lib/offlineQueue';
 
 export default function HomeScreen() {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
   const { user, session, isAnonymous, authReady, refreshSession } = useAuth();
+  const { drafts, syncing, queueDraft, syncDrafts } = useOfflineQueue();
 
   const [category, setCategory] = useState<ReportCategoryId | null>(null);
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<ReportPriorityId>('srednji');
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [adresa, setAdresa] = useState<string | null>(null);
+  const [opcina, setOpcina] = useState<string | null>(null);
+  const [geocoding, setGeocoding] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [publicReports, setPublicReports] = useState<Report[]>([]);
+  const [confirmedDupId, setConfirmedDupId] = useState<string | null>(null);
   const [communityStats, setCommunityStats] = useState<{ total: number; resolved: number }>({
     total: 0,
     resolved: 0,
@@ -49,6 +63,7 @@ export default function HomeScreen() {
       fetchPublicReports()
         .then((list) => {
           if (!mounted) return;
+          setPublicReports(list);
           setCommunityStats({
             total: list.length,
             resolved: list.filter((r) => r.status === 'rijeseno').length,
@@ -60,6 +75,55 @@ export default function HomeScreen() {
       };
     }, [])
   );
+
+  // Reverse-geocode selected location into readable BiH street & municipality
+  useEffect(() => {
+    if (!location) {
+      setAdresa(null);
+      setOpcina(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      setGeocoding(true);
+      reverseGeocodeBiH(location.latitude, location.longitude)
+        .then((geo) => {
+          if (!active) return;
+          setAdresa(geo?.adresa ?? null);
+          setOpcina(geo?.opcina ?? null);
+        })
+        .finally(() => {
+          if (active) setGeocoding(false);
+        });
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [location]);
+
+  const nearbyDuplicates = useMemo(() => {
+    if (!category || !location) return [];
+    return findNearbyDuplicates(publicReports, category, location, 150);
+  }, [publicReports, category, location]);
+
+  const handleConfirmDuplicate = async (report: Report) => {
+    try {
+      const activeUser = user ?? (await refreshSession());
+      if (!activeUser) {
+        Alert.alert('Greška', 'Nije moguće uspostaviti sesiju.');
+        return;
+      }
+      await toggleReportConfirmation(report.id, activeUser.id, false);
+      setConfirmedDupId(report.id);
+      Alert.alert(
+        'Hvala!',
+        'Vaša potvrda je dodana postojećoj prijavi umjesto slanja duplikata.'
+      );
+    } catch (err) {
+      Alert.alert('Obavijest', err instanceof Error ? err.message : 'Potvrda nije uspjela.');
+    }
+  };
 
   const handleSubmit = async () => {
     const validationError = validateReportInput({
@@ -90,6 +154,8 @@ export default function HomeScreen() {
         description,
         priority,
         location: location!,
+        adresa,
+        opcina,
         photos,
       });
 
@@ -106,11 +172,40 @@ export default function HomeScreen() {
             setDescription('');
             setPriority('srednji');
             setPhotos([]);
+            setConfirmedDupId(null);
             router.push('/reports');
           },
         },
       ]);
     } catch (error: unknown) {
+      if (isLikelyNetworkError(error)) {
+        await queueDraft({
+          category: category!,
+          description,
+          priority,
+          location: location!,
+          adresa,
+          opcina,
+          photos,
+        });
+        Alert.alert(
+          'Sačuvano offline',
+          'Trenutno nema internet veze. Prijava je sigurno sačuvana na uređaju i bit će automatski poslana čim se konekcija vrati.',
+          [
+            {
+              text: 'U redu',
+              onPress: () => {
+                setCategory(null);
+                setDescription('');
+                setPriority('srednji');
+                setPhotos([]);
+                router.push('/reports');
+              },
+            },
+          ]
+        );
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -123,6 +218,28 @@ export default function HomeScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+      {/* Offline Queued Drafts Banner */}
+      {drafts.length > 0 && (
+        <View style={styles.offlineBanner}>
+          <View style={styles.offlineIcon}>
+            <Ionicons name="cloud-offline-outline" size={18} color={Colors.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.offlineTitle}>
+              {drafts.length} {drafts.length === 1 ? 'prijava čeka' : 'prijava čekaju'} internet vezu
+            </Text>
+            <Text style={styles.offlineSub}>Automatski će se poslati kad budete online.</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.offlineBtn}
+            onPress={() => void syncDrafts()}
+            disabled={syncing}
+          >
+            <Text style={styles.offlineBtnText}>{syncing ? '...' : 'Pošalji'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Bento Civic Soft Community Impact Header */}
       <View style={styles.bentoRow}>
         <TouchableOpacity
@@ -162,7 +279,46 @@ export default function HomeScreen() {
         <View style={styles.formStack}>
           {/* Bento Card: Location */}
           <View style={styles.bentoCard}>
-            <LocationPicker location={location} onLocationChange={setLocation} />
+            <LocationPicker
+              location={location}
+              onLocationChange={setLocation}
+              addressLabel={adresa}
+              geocoding={geocoding}
+            />
+
+            {nearbyDuplicates.length > 0 && (
+              <View style={styles.dupCard}>
+                <View style={styles.dupHeader}>
+                  <Ionicons name="warning" size={16} color={Colors.accent} />
+                  <Text style={styles.dupTitle}>
+                    Sličan problem već je prijavljen ({nearbyDuplicates[0].distanceMeters} m)
+                  </Text>
+                </View>
+                <Text style={styles.dupDesc} numberOfLines={2}>
+                  {nearbyDuplicates[0].report.opis}
+                </Text>
+                <View style={styles.dupActions}>
+                  <TouchableOpacity
+                    style={styles.dupConfirmBtn}
+                    disabled={confirmedDupId === nearbyDuplicates[0].report.id}
+                    onPress={() => void handleConfirmDuplicate(nearbyDuplicates[0].report)}
+                  >
+                    <Ionicons name="thumbs-up" size={13} color="#FFFFFF" />
+                    <Text style={styles.dupConfirmText}>
+                      {confirmedDupId === nearbyDuplicates[0].report.id
+                        ? 'Potvrđeno (+1)'
+                        : 'Potvrdi postojeću (+1)'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.dupViewBtn}
+                    onPress={() => router.push(`/report/${nearbyDuplicates[0].report.id}`)}
+                  >
+                    <Text style={styles.dupViewText}>Pogledaj</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
           </View>
 
           {/* Bento Card: Description & Priority */}
@@ -417,5 +573,101 @@ const getStyles = (Colors: ThemeColors) =>
       color: Colors.primaryText,
       fontSize: 17,
       fontWeight: '800',
+    },
+    offlineBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: Colors.card,
+      borderWidth: 1,
+      borderColor: Colors.accent + '55',
+      borderRadius: 20,
+      padding: 12,
+    },
+    offlineIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      backgroundColor: Colors.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    offlineTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: Colors.text,
+    },
+    offlineSub: {
+      fontSize: 11.5,
+      color: Colors.textSecondary,
+      marginTop: 1,
+    },
+    offlineBtn: {
+      backgroundColor: Colors.accent,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    offlineBtnText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    dupCard: {
+      marginTop: 12,
+      backgroundColor: Colors.accentSoft,
+      borderWidth: 1,
+      borderColor: Colors.accent + '55',
+      borderRadius: 18,
+      padding: 12,
+      gap: 8,
+    },
+    dupHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    dupTitle: {
+      flex: 1,
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: Colors.accent,
+    },
+    dupDesc: {
+      fontSize: 12.5,
+      color: Colors.text,
+      lineHeight: 17,
+    },
+    dupActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    dupConfirmBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: Colors.accent,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    dupConfirmText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    dupViewBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: Colors.card,
+      borderWidth: 1,
+      borderColor: Colors.border,
+    },
+    dupViewText: {
+      color: Colors.text,
+      fontSize: 12,
+      fontWeight: '700',
     },
   });

@@ -11,6 +11,8 @@ import type {
   UserRole,
 } from './domain';
 
+const PUBLIC_COLS_V5 =
+  'id, kategorija, opis, latitude, longitude, status, prioritet, photos, nadlezna_institucija, created_at, updated_at, adresa, opcina, confirmations_count';
 const PUBLIC_COLS =
   'id, kategorija, opis, latitude, longitude, status, prioritet, photos, nadlezna_institucija, created_at, updated_at';
 const FALLBACK_PUBLIC_COLS =
@@ -25,6 +27,13 @@ export function notifyReportsUpdated(): void {
 }
 
 export async function fetchPublicReports(): Promise<Report[]> {
+  const v5 = await supabase
+    .from('public_reports')
+    .select(PUBLIC_COLS_V5)
+    .order('created_at', { ascending: false });
+
+  if (!v5.error) return (v5.data ?? []) as Report[];
+
   const { data, error } = await supabase
     .from('public_reports')
     .select(PUBLIC_COLS)
@@ -38,6 +47,48 @@ export async function fetchPublicReports(): Promise<Report[]> {
     .order('created_at', { ascending: false });
   if (fallback.error) throw fallback.error;
   return (fallback.data ?? []) as Report[];
+}
+
+export async function fetchUserConfirmedReportIds(userId: string): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from('report_confirmations')
+    .select('report_id')
+    .eq('user_id', userId);
+
+  if (error || !data) return new Set();
+  return new Set((data as { report_id: string }[]).map((row) => row.report_id));
+}
+
+export async function toggleReportConfirmation(
+  reportId: string,
+  userId: string,
+  currentlyConfirmed: boolean
+): Promise<{ confirmed: boolean; delta: 1 | -1 }> {
+  if (currentlyConfirmed) {
+    const { error } = await supabase
+      .from('report_confirmations')
+      .delete()
+      .eq('report_id', reportId)
+      .eq('user_id', userId);
+    if (error) {
+      throw new Error('Uklanjanje potvrde nije uspjelo. Provjerite da li je migracija 005 primijenjena.');
+    }
+    return { confirmed: false, delta: -1 };
+  }
+
+  const { error } = await supabase
+    .from('report_confirmations')
+    .insert({ report_id: reportId, user_id: userId });
+
+  if (error) {
+    if (error.code === '23505') {
+      return { confirmed: true, delta: 1 };
+    }
+    throw new Error(
+      'Potvrđivanje prijave nije dostupno dok se u Supabase ne primijeni migracija 005.'
+    );
+  }
+  return { confirmed: true, delta: 1 };
 }
 
 export async function fetchPublicStatusHistory(reportId: string): Promise<StatusHistoryEntry[]> {
@@ -248,6 +299,8 @@ export async function submitWebReport(params: {
   description: string;
   priority: ReportPriorityId;
   location: { latitude: number; longitude: number };
+  adresa?: string | null;
+  opcina?: string | null;
   files: File[];
 }): Promise<{ moderationStatus: string }> {
   if (API_GATEWAY_URL && params.session?.access_token) {
@@ -296,7 +349,7 @@ export async function submitWebReport(params: {
       uploadedPaths.push(path);
     }
 
-    const { error: insertError } = await supabase.from('reports').insert({
+    const baseInsert = {
       user_id: params.user.id,
       kategorija: params.category,
       opis: params.description.trim(),
@@ -304,7 +357,24 @@ export async function submitWebReport(params: {
       longitude: params.location.longitude,
       prioritet: params.priority,
       photos: uploadedPaths,
+    };
+
+    let { error: insertError } = await supabase.from('reports').insert({
+      ...baseInsert,
+      ...(params.adresa ? { adresa: params.adresa.trim().slice(0, 200) } : {}),
+      ...(params.opcina ? { opcina: params.opcina.trim().slice(0, 100) } : {}),
     });
+
+    // Seamless fallback if migration 005 has not been applied yet
+    if (
+      insertError &&
+      (insertError.code === '42703' ||
+        insertError.message?.includes('adresa') ||
+        insertError.message?.includes('opcina'))
+    ) {
+      const retry = await supabase.from('reports').insert(baseInsert);
+      insertError = retry.error;
+    }
 
     if (insertError) {
       if (insertError.message?.includes('USER_BANNED')) {

@@ -6,22 +6,22 @@
 
 | Directory | Stack | Purpose |
 | :--- | :--- | :--- |
-| `mobile/` | React Native 0.88, Expo SDK 58, Expo Router 58, TypeScript 6 | Citizen mobile app (Android/iOS + Web fallback) with high-accuracy GPS pin picker, native Google/Apple Maps, modern Expo `File` uploads, status history timeline, Dark/Light/System themes, and anonymous session support. |
-| `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet + OpenStreetMap | Public BiH map & statistics portal, shareable report deep-links (`?report=<id>`), optional Turnstile CAPTCHA web report form, and protected **Admin & Moderation Dashboard** (`/admin`) with search, spammer bans, and permanent spam deletion. |
+| `mobile/` | React Native 0.88, Expo SDK 58, Expo Router 58, TypeScript 6 | Citizen mobile app (Android/iOS + Web fallback) featuring **Bento Civic Soft** UI, slide-in **Notification Sidebar**, high-accuracy GPS pin picker with reverse-geocoded BiH street addresses, clustered native maps, citizen upvotes (`Potvrdi problem`), nearby duplicate warnings, offline draft queue with auto-sync, status history timeline, and anonymous session support. |
+| `web/` | React 19, Vite 6, TypeScript, **Tailwind CSS v4 + DaisyUI 5**, Leaflet + OpenStreetMap | Public BiH map & Bento KPI portal with zoom-aware marker clustering, municipality filtering, citizen upvotes, shareable deep-links (`?report=<id>`), automatic **Notification Sidebar** with live resolution toasts, optional Turnstile CAPTCHA report form with reverse geocoding & duplicate detection, and protected **Admin & Moderation Dashboard** (`/admin`) with CSV export, resolution analytics, spammer bans, and permanent deletion. |
 | `rust-api/` | **Rust**, Axum 0.8, Tokio, `image`, `geo`, `jsonwebtoken` | Optional high-security gateway providing JWKS JWT verification, IP + user sliding-window rate limiting, Bosnian JMBG/phone PII blocking, exact BiH polygon geofencing, magic-byte photo validation + **EXIF metadata stripping**, and BiH authority webhook + Resend email alerts. |
-| `supabase/` | PostgreSQL, RLS, Triggers, Views, Storage | Versioned SQL migrations (`001`–`004`) enforcing server-side anti-spam cooldowns, `banned_users` blocking, RBAC, `status_history` audit trail, privacy-safe `public_reports` & `public_status_history` views, and single-use `anon_claim_tokens` transfer RPC. |
+| `supabase/` | PostgreSQL, RLS, Triggers, Views, Storage | Versioned SQL migrations (`001`–`005`) enforcing server-side anti-spam cooldowns, `banned_users` blocking, RBAC, `status_history` audit trail, citizen `report_confirmations` upvotes, `adresa`/`opcina` metadata, privacy-safe `public_reports` & `public_status_history` views, Realtime replication, and single-use `anon_claim_tokens` transfer RPC. |
 
 ## Key Features & Security Highlights
 
 - **Anonymous & Permanent Accounts:** Instant background anonymous sessions so citizens can report right away; registering (`updateUser`) or logging in (via one-time `anon_claim_tokens`) securely carries over all device reports without exposing user IDs publicly.
 - **Defense-in-Depth Anti-Spam & Moderation:** 5-minute cooldown + `banned_users` blocking enforced in PostgreSQL triggers and the Rust gateway; hybrid moderation puts anonymous photo reports into the `/admin` moderation queue.
 - **Citizen Privacy:** Deterministic Bosnian JMBG (Mod-11 checksum) & phone blocker across Mobile, Web, and Rust; full EXIF GPS/device metadata stripping in `rust-api`; `public_reports` & `public_status_history` omit user and moderator UUIDs.
-- **Synchronized Design System:** Custom DaisyUI 5 themes (`bih-light` / `bih-dark`) mirrored directly by the mobile app's Emerald/Mint color tokens.
+- **Bento Civic Soft Design & Live Notifications:** Synchronized DaisyUI 5 themes (`bih-light` / `bih-dark`) mirrored by mobile's Soft Sage / Civic Teal / Warm Coral palette, paired with an automatic Notification Sidebar flagging resolved reports (`1`, `2`, `3`…) across both platforms.
 
 ## Quick Start
 
 ### 1. Supabase Database & Storage Setup
-Apply the versioned SQL migrations in [supabase/README.md](supabase/README.md) in order (`001` → `002` → `003` → `004`) inside your Supabase SQL Editor, enable **Anonymous sign-ins** (and optionally Cloudflare Turnstile), and promote your admin account in `public.user_roles`.
+Apply the versioned SQL migrations in [supabase/README.md](supabase/README.md) in order (`001` → `002` → `003` → `004` → `005`) inside your Supabase SQL Editor, enable **Anonymous sign-ins** (and optionally Cloudflare Turnstile), and promote your admin account in `public.user_roles`.
 
 ### 2. Mobile App (`mobile/`)
 ```bash

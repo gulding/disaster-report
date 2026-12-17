@@ -11,8 +11,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import { useAuth } from '../../context/AuthContext';
+import { useOfflineQueue } from '../../context/OfflineQueueContext';
 import ReportCard from '../../components/ReportCard';
-import type { Report } from '../../constants/Categories';
+import CategoryIcon from '../../components/CategoryIcon';
+import { getCategory, type Report } from '../../constants/Categories';
 import { fetchUserReports } from '../../lib/reportsApi';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -20,6 +22,7 @@ export default function ReportsScreen() {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
   const { user, isAnonymous, authReady } = useAuth();
+  const { drafts, syncing, syncDrafts, removeDraft } = useOfflineQueue();
 
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +110,72 @@ export default function ReportsScreen() {
         data={reports}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          drafts.length > 0 ? (
+            <View style={styles.draftsSection}>
+              <View style={styles.draftsHeader}>
+                <View style={styles.draftsTitleRow}>
+                  <Ionicons name="cloud-offline" size={16} color={Colors.accent} />
+                  <Text style={styles.draftsTitle}>Offline skice ({drafts.length})</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.syncAllBtn}
+                  onPress={() =>
+                    void syncDrafts().then(({ sent }) => {
+                      if (sent > 0) void loadReports();
+                    })
+                  }
+                  disabled={syncing}
+                >
+                  <Text style={styles.syncAllText}>
+                    {syncing ? 'Slanje...' : 'Pošalji sve'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {drafts.map((draft) => {
+                const cat = getCategory(draft.category);
+                return (
+                  <View key={draft.id} style={styles.draftCard}>
+                    <View style={styles.draftTop}>
+                      <CategoryIcon categoryId={draft.category} size="sm" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.draftCat}>{cat.name}</Text>
+                        <Text style={styles.draftDesc} numberOfLines={2}>
+                          {draft.description}
+                        </Text>
+                        {draft.lastError ? (
+                          <Text style={styles.draftError} numberOfLines={2}>
+                            {draft.lastError}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <View style={styles.draftActions}>
+                      <TouchableOpacity
+                        style={styles.draftRetryBtn}
+                        disabled={syncing}
+                        onPress={() =>
+                          void syncDrafts(draft.id).then(({ sent }) => {
+                            if (sent > 0) void loadReports();
+                          })
+                        }
+                      >
+                        <Text style={styles.draftRetryText}>Pokušaj poslati</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.draftDeleteBtn}
+                        onPress={() => void removeDraft(draft.id)}
+                      >
+                        <Ionicons name="trash-outline" size={15} color={Colors.error} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : undefined
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -217,5 +286,88 @@ const getStyles = (Colors: ThemeColors) =>
       color: Colors.primaryText,
       fontSize: 14,
       fontWeight: '800',
+    },
+    draftsSection: {
+      marginBottom: 16,
+      gap: 10,
+    },
+    draftsHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    draftsTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    draftsTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: Colors.text,
+    },
+    syncAllBtn: {
+      backgroundColor: Colors.accent,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    syncAllText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    draftCard: {
+      backgroundColor: Colors.card,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: Colors.accent + '55',
+      padding: 13,
+      gap: 10,
+    },
+    draftTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+    },
+    draftCat: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: Colors.text,
+    },
+    draftDesc: {
+      fontSize: 12.5,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    draftError: {
+      fontSize: 11.5,
+      color: Colors.error,
+      marginTop: 4,
+      fontWeight: '600',
+    },
+    draftActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    draftRetryBtn: {
+      backgroundColor: Colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    draftRetryText: {
+      color: Colors.primary,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    draftDeleteBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: Colors.errorSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

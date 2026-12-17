@@ -84,6 +84,32 @@
   font-family: inherit;
 }
 
+.BihClusterIcon {
+  background: transparent;
+  border: 0;
+}
+
+.BihClusterBubble {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  border: 3px solid #ffffff;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.BihClusterBubble:hover {
+  transform: scale(1.08);
+}
+
 /* Prevent page scroll underneath modal dialogs without mutating html/body overflow */
 dialog:modal {
   overscroll-behavior: contain;

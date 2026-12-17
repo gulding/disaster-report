@@ -10,10 +10,12 @@ import {
   Activity,
   MapPin,
   ArrowUpRight,
+  ThumbsUp,
 } from 'lucide-react';
 import {
   CATEGORIES,
   computeStats,
+  extractMunicipalities,
   filterReports,
   getCategoryMeta,
   PRIORITIES,
@@ -27,25 +29,32 @@ import {
 import {
   fetchPublicReports,
   fetchPublicStatusHistory,
+  fetchUserConfirmedReportIds,
   REPORTS_UPDATED_EVENT,
+  toggleReportConfirmation,
 } from '../lib/reportsApi';
+import { useAuth } from '../context/AuthContext';
 import { getPhotoPublicUrl } from '../lib/supabase';
 import { ReportMap } from '../components/ReportMap';
 import ReportDetailModal from '../components/ReportDetailModal';
 import CategoryIcon from '../components/CategoryIcon';
 
 export default function MapPortalPage() {
+  const { user, ensureAnonOrUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [selectedHistory, setSelectedHistory] = useState<StatusHistoryEntry[]>([]);
+  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ReportCategoryId | 'all'>('all');
   const [status, setStatus] = useState<ReportStatus | 'all'>('all');
   const [priority, setPriority] = useState<ReportPriorityId | 'all'>('all');
+  const [municipality, setMunicipality] = useState<string>('all');
 
   const openReport = useCallback(
     (report: Report) => {
@@ -99,10 +108,60 @@ export default function MapPortalPage() {
     }
   }, [searchParams, reports, selectedReport?.id]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setConfirmedIds(new Set());
+      return;
+    }
+    void fetchUserConfirmedReportIds(user.id).then((ids) => setConfirmedIds(ids));
+  }, [user?.id]);
+
+  const handleToggleConfirm = useCallback(
+    async (report: Report) => {
+      if (confirmingId) return;
+      setConfirmingId(report.id);
+      setError(null);
+      try {
+        const activeUser = user ?? (await ensureAnonOrUser()).user;
+        if (!activeUser) throw new Error('Nije moguće uspostaviti sesiju za potvrdu prijave.');
+        const wasConfirmed = confirmedIds.has(report.id);
+        const { confirmed, delta } = await toggleReportConfirmation(
+          report.id,
+          activeUser.id,
+          wasConfirmed
+        );
+        setConfirmedIds((prev) => {
+          const next = new Set(prev);
+          if (confirmed) next.add(report.id);
+          else next.delete(report.id);
+          return next;
+        });
+        setReports((prev) =>
+          prev.map((r) =>
+            r.id === report.id
+              ? { ...r, confirmations_count: Math.max(0, (r.confirmations_count ?? 0) + delta) }
+              : r
+          )
+        );
+        setSelectedReport((prev) =>
+          prev && prev.id === report.id
+            ? { ...prev, confirmations_count: Math.max(0, (prev.confirmations_count ?? 0) + delta) }
+            : prev
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Potvrđivanje prijave nije uspjelo.');
+      } finally {
+        setConfirmingId(null);
+      }
+    },
+    [confirmingId, confirmedIds, ensureAnonOrUser, user]
+  );
+
   const stats = useMemo(() => computeStats(reports), [reports]);
+  const municipalities = useMemo(() => extractMunicipalities(reports), [reports]);
   const filtered = useMemo(
-    () => filterReports(reports, { query, category, status, priority }),
-    [reports, query, category, status, priority]
+    () => filterReports(reports, { query, category, status, priority, municipality }),
+    [reports, query, category, status, priority, municipality]
   );
 
   return (
@@ -239,13 +298,17 @@ export default function MapPortalPage() {
 
       {/* Bento Filter Bar */}
       <div className="rounded-3xl bg-base-100 border border-base-300 shadow-xs p-4 sm:p-5 space-y-3.5">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            municipalities.length > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'
+          }`}
+        >
           <label className="input input-bordered input-sm rounded-2xl flex items-center gap-2 md:col-span-2 w-full bg-base-200/40">
             <Search className="w-4 h-4 opacity-60" />
             <input
               type="text"
               className="grow"
-              placeholder="Pretraži opis, kategoriju ili instituciju..."
+              placeholder="Pretraži opis, ulicu, općinu ili instituciju..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -276,6 +339,22 @@ export default function MapPortalPage() {
               </option>
             ))}
           </select>
+
+          {municipalities.length > 0 && (
+            <select
+              className="select select-bordered select-sm rounded-2xl w-full bg-base-200/40"
+              value={municipality}
+              onChange={(e) => setMunicipality(e.target.value)}
+              aria-label="Filter općine"
+            >
+              <option value="all">Sve općine / gradovi</option>
+              {municipalities.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -372,6 +451,13 @@ export default function MapPortalPage() {
 
                     <p className="text-sm opacity-80 line-clamp-2 leading-relaxed">{report.opis}</p>
 
+                    {report.adresa && (
+                      <p className="text-xs opacity-65 flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span className="truncate">{report.adresa}</span>
+                      </p>
+                    )}
+
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-base-200 text-xs">
                       <div className="flex items-center gap-1.5">
                         {pr && (
@@ -379,6 +465,23 @@ export default function MapPortalPage() {
                             {pr.label}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleToggleConfirm(report);
+                          }}
+                          disabled={confirmingId === report.id}
+                          className={`btn btn-xs rounded-full h-6 min-h-0 px-2 gap-1 ${
+                            confirmedIds.has(report.id)
+                              ? 'btn-primary'
+                              : 'btn-ghost bg-base-200/80 hover:bg-primary/15'
+                          }`}
+                          title="Potvrdi ovaj problem"
+                        >
+                          <ThumbsUp className="w-3 h-3" />
+                          <span>{report.confirmations_count ?? 0}</span>
+                        </button>
                       </div>
                       <span className="inline-flex items-center gap-1 opacity-65 font-medium">
                         {new Date(report.created_at).toLocaleDateString('bs-BA')}
@@ -396,6 +499,9 @@ export default function MapPortalPage() {
       <ReportDetailModal
         report={selectedReport}
         history={selectedHistory}
+        confirmed={selectedReport ? confirmedIds.has(selectedReport.id) : false}
+        confirming={Boolean(selectedReport && confirmingId === selectedReport.id)}
+        onToggleConfirm={(r) => void handleToggleConfirm(r)}
         onClose={closeReport}
       />
     </div>

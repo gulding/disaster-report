@@ -31,6 +31,9 @@ export interface Report {
   moderation_status?: ModerationStatus;
   moderation_reason?: string | null;
   nadlezna_institucija?: string | null;
+  adresa?: string | null;
+  opcina?: string | null;
+  confirmations_count?: number | null;
   photos: string[] | null;
   created_at: string;
   updated_at?: string | null;
@@ -225,17 +228,29 @@ export interface ReportFilterCriteria {
   category: ReportCategoryId | 'all';
   status: ReportStatus | 'all';
   priority: ReportPriorityId | 'all';
+  municipality?: string | 'all';
+}
+
+export function extractMunicipalities(reports: Report[]): string[] {
+  const set = new Set<string>();
+  for (const r of reports) {
+    const m = r.opcina?.trim();
+    if (m) set.add(m);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'bs'));
 }
 
 export function filterReports(reports: Report[], criteria: ReportFilterCriteria): Report[] {
   const q = criteria.query.trim().toLowerCase();
+  const muni = criteria.municipality && criteria.municipality !== 'all' ? criteria.municipality : null;
   return reports.filter((r) => {
     if (criteria.category !== 'all' && r.kategorija !== criteria.category) return false;
     if (criteria.status !== 'all' && r.status !== criteria.status) return false;
     if (criteria.priority !== 'all' && r.prioritet !== criteria.priority) return false;
+    if (muni && (r.opcina?.trim() ?? '') !== muni) return false;
     if (q) {
       const catName = getCategoryMeta(r.kategorija).name.toLowerCase();
-      const hay = `${r.opis} ${catName} ${r.nadlezna_institucija ?? ''}`.toLowerCase();
+      const hay = `${r.opis} ${catName} ${r.nadlezna_institucija ?? ''} ${r.adresa ?? ''} ${r.opcina ?? ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

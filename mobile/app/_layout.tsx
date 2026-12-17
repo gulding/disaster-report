@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { CustomThemeProvider, useTheme } from '../context/ThemeContext';
 import { AuthProvider } from '../context/AuthContext';
+import { OfflineQueueProvider } from '../context/OfflineQueueContext';
 import { NotificationsProvider } from '../context/NotificationsContext';
 import NotificationSidebar from '../components/NotificationSidebar';
 import { useThemeColors } from '../hooks/useThemeColors';
@@ -38,9 +39,11 @@ export default function RootLayout() {
   return (
     <CustomThemeProvider>
       <AuthProvider>
-        <NotificationsProvider>
-          <RootLayoutNav />
-        </NotificationsProvider>
+        <OfflineQueueProvider>
+          <NotificationsProvider>
+            <RootLayoutNav />
+          </NotificationsProvider>
+        </OfflineQueueProvider>
       </AuthProvider>
     </CustomThemeProvider>
   );

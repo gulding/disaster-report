@@ -7,11 +7,19 @@ import {
   ActivityIndicator,
   Image,
   Dimensions,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
-import { fetchReportById, fetchReportHistory } from '../../lib/reportsApi';
+import {
+  fetchReportById,
+  fetchReportHistory,
+  hasUserConfirmedReport,
+  toggleReportConfirmation,
+} from '../../lib/reportsApi';
+import { useAuth } from '../../context/AuthContext';
 import { useThemeColors, type ThemeColors } from '../../hooks/useThemeColors';
 import {
   getCategory,
@@ -40,12 +48,15 @@ function formatStatusLabel(status: string | null): string {
 export default function ReportDetailScreen() {
   const Colors = useThemeColors();
   const styles = getStyles(Colors);
+  const { user, refreshSession } = useAuth();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const reportId = Array.isArray(id) ? id[0] : id;
 
   const [report, setReport] = useState<Report | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -55,13 +66,15 @@ export default function ReportDetailScreen() {
         return;
       }
       try {
-        const [data, hist] = await Promise.all([
+        const [data, hist, alreadyConfirmed] = await Promise.all([
           fetchReportById(reportId),
           fetchReportHistory(reportId),
+          user?.id ? hasUserConfirmedReport(reportId, user.id) : Promise.resolve(false),
         ]);
         if (active) {
           setReport(data);
           setHistory(hist);
+          setConfirmed(alreadyConfirmed);
         }
       } catch (error) {
         console.error('Error fetching report:', error);
@@ -73,7 +86,33 @@ export default function ReportDetailScreen() {
     return () => {
       active = false;
     };
-  }, [reportId]);
+  }, [reportId, user?.id]);
+
+  const handleToggleConfirm = async () => {
+    if (!report || confirming) return;
+    setConfirming(true);
+    try {
+      const activeUser = user ?? (await refreshSession());
+      if (!activeUser) {
+        Alert.alert('Greška', 'Nije moguće uspostaviti sesiju.');
+        return;
+      }
+      const result = await toggleReportConfirmation(report.id, activeUser.id, confirmed);
+      setConfirmed(result.confirmed);
+      setReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              confirmations_count: Math.max(0, (prev.confirmations_count ?? 0) + result.delta),
+            }
+          : prev
+      );
+    } catch (err) {
+      Alert.alert('Obavijest', err instanceof Error ? err.message : 'Potvrda nije uspjela.');
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -159,6 +198,45 @@ export default function ReportDetailScreen() {
         <View style={styles.sectionBlock}>
           <StatusStepper status={report.status} />
         </View>
+
+        {/* Citizen Confirmation ("Potvrdi problem") Button */}
+        <TouchableOpacity
+          style={[styles.confirmButton, confirmed && styles.confirmButtonActive]}
+          onPress={() => void handleToggleConfirm()}
+          disabled={confirming}
+          activeOpacity={0.85}
+        >
+          <Ionicons
+            name={confirmed ? 'thumbs-up' : 'thumbs-up-outline'}
+            size={18}
+            color={confirmed ? Colors.primaryText : Colors.primary}
+          />
+          <Text style={[styles.confirmButtonText, confirmed && styles.confirmButtonTextActive]}>
+            {confirmed ? 'Potvrdili ste ovaj problem' : 'Potvrdi da problem postoji'}
+          </Text>
+          <View style={[styles.confirmCountBadge, confirmed && styles.confirmCountBadgeActive]}>
+            <Text style={[styles.confirmCountText, confirmed && styles.confirmCountTextActive]}>
+              {report.confirmations_count ?? 0}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* Readable Address Bento Tile */}
+        {(report.adresa || report.opcina) && (
+          <View style={styles.institutionCard}>
+            <View style={styles.instIcon}>
+              <Ionicons name="location-outline" size={20} color={Colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.institutionLabel}>
+                {report.opcina ? `Lokacija • ${report.opcina}` : 'Lokacija'}
+              </Text>
+              <Text style={styles.institutionValue}>
+                {report.adresa || `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`}
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Responsible Institution Bento Tile */}
         <View style={styles.institutionCard}>
@@ -315,6 +393,50 @@ const getStyles = (Colors: ThemeColors) =>
     },
     sectionBlock: {
       gap: 8,
+    },
+    confirmButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      backgroundColor: Colors.primarySoft,
+      borderWidth: 1,
+      borderColor: Colors.primary + '55',
+      borderRadius: 20,
+      paddingVertical: 13,
+      paddingHorizontal: 16,
+    },
+    confirmButtonActive: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.primary,
+    },
+    confirmButtonText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: Colors.primary,
+    },
+    confirmButtonTextActive: {
+      color: Colors.primaryText,
+    },
+    confirmCountBadge: {
+      minWidth: 26,
+      height: 24,
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      backgroundColor: Colors.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    confirmCountBadgeActive: {
+      backgroundColor: 'rgba(255,255,255,0.22)',
+    },
+    confirmCountText: {
+      fontSize: 12,
+      fontWeight: '900',
+      color: Colors.primary,
+    },
+    confirmCountTextActive: {
+      color: Colors.primaryText,
     },
     institutionCard: {
       flexDirection: 'row',

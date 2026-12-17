@@ -1,15 +1,30 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LocateFixed, Shield, Upload, CheckCircle2, MapPin, Send } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  LocateFixed,
+  Shield,
+  Upload,
+  CheckCircle2,
+  MapPin,
+  Send,
+  AlertTriangle,
+  ThumbsUp,
+} from 'lucide-react';
 import {
   CATEGORIES,
   MAX_PHOTOS,
   PRIORITIES,
   validateWebReportForm,
+  type Report,
   type ReportCategoryId,
   type ReportPriorityId,
 } from '../lib/domain';
-import { submitWebReport } from '../lib/reportsApi';
+import {
+  fetchPublicReports,
+  submitWebReport,
+  toggleReportConfirmation,
+} from '../lib/reportsApi';
+import { findNearbyDuplicates, reverseGeocodeBiH } from '../lib/geo';
 import { API_GATEWAY_URL } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { LocationPickerMap } from '../components/ReportMap';
@@ -27,6 +42,12 @@ export default function SubmitReportPage() {
     latitude: 43.8563,
     longitude: 18.4131,
   });
+  const [recenterSignal, setRecenterSignal] = useState(0);
+  const [adresa, setAdresa] = useState<string>('');
+  const [opcina, setOpcina] = useState<string | null>(null);
+  const [geocoding, setGeocoding] = useState(false);
+  const [existingReports, setExistingReports] = useState<Report[]>([]);
+  const [confirmedDupId, setConfirmedDupId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -35,6 +56,50 @@ export default function SubmitReportPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const needsCaptcha = Boolean(TURNSTILE_SITE_KEY && !user);
+
+  useEffect(() => {
+    void fetchPublicReports()
+      .then((list) => setExistingReports(list))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!location) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setGeocoding(true);
+      void reverseGeocodeBiH(location.latitude, location.longitude).then((geo) => {
+        if (!active) return;
+        setAdresa(geo?.adresa ?? '');
+        setOpcina(geo?.opcina ?? null);
+        setGeocoding(false);
+      });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [location]);
+
+  const nearbyDuplicates = useMemo(() => {
+    if (!location) return [];
+    return findNearbyDuplicates(existingReports, category, location, 150);
+  }, [existingReports, category, location]);
+
+  const handleConfirmDuplicate = async (report: Report) => {
+    setError(null);
+    try {
+      const activeUser = user ?? (await ensureAnonOrUser(captchaToken ?? undefined)).user;
+      if (!activeUser) throw new Error('Nije moguće uspostaviti sesiju.');
+      await toggleReportConfirmation(report.id, activeUser.id, false);
+      setConfirmedDupId(report.id);
+      setSuccessMsg(
+        'Hvala! Vaša potvrda je dodana postojećoj prijavi umjesto kreiranja duplikata.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Potvrđivanje prijave nije uspjelo.');
+    }
+  };
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -46,6 +111,7 @@ export default function SubmitReportPage() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        setRecenterSignal((s) => s + 1);
         setLocating(false);
       },
       () => {
@@ -97,6 +163,8 @@ export default function SubmitReportPage() {
         description,
         priority,
         location: location!,
+        adresa: adresa.trim() || null,
+        opcina,
         files,
       });
 
@@ -225,13 +293,64 @@ export default function SubmitReportPage() {
                 {locating ? 'Lociranje...' : 'Moja GPS lokacija'}
               </button>
             </div>
-            <LocationPickerMap value={location} onChange={setLocation} />
+            <LocationPickerMap
+              value={location}
+              onChange={setLocation}
+              recenterSignal={recenterSignal}
+            />
             {location && (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="badge badge-soft badge-primary rounded-full gap-1 font-mono">
-                  <MapPin className="w-3 h-3" />
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="badge badge-soft badge-primary rounded-full gap-1 font-medium py-3 px-3 max-w-full">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {geocoding
+                      ? 'Prepoznajem ulicu...'
+                      : adresa || `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}
+                  </span>
+                </span>
+                {opcina && !geocoding && (
+                  <span className="badge badge-soft badge-neutral rounded-full py-3 px-3">
+                    Općina / Grad: {opcina}
+                  </span>
+                )}
+                <span className="opacity-55 font-mono text-[11px]">
                   {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
                 </span>
+              </div>
+            )}
+
+            {/* Nearby Open Duplicate Warning */}
+            {nearbyDuplicates.length > 0 && (
+              <div className="rounded-2xl bg-warning/10 border border-warning/35 p-4 space-y-2.5 mt-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-warning">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    Sličan problem već je prijavljen u blizini ({nearbyDuplicates[0].distanceMeters}{' '}
+                    m)
+                  </span>
+                </div>
+                <p className="text-xs opacity-85 line-clamp-2">
+                  {nearbyDuplicates[0].report.opis}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={confirmedDupId === nearbyDuplicates[0].report.id}
+                    onClick={() => void handleConfirmDuplicate(nearbyDuplicates[0].report)}
+                    className="btn btn-xs btn-warning rounded-full gap-1"
+                  >
+                    <ThumbsUp className="w-3 h-3" />
+                    {confirmedDupId === nearbyDuplicates[0].report.id
+                      ? 'Potvrđeno (+1)'
+                      : 'Potvrdi postojeću (+1)'}
+                  </button>
+                  <Link
+                    to={`/?report=${encodeURIComponent(nearbyDuplicates[0].report.id)}`}
+                    className="btn btn-xs btn-ghost rounded-full"
+                  >
+                    Pogledaj prijavu
+                  </Link>
+                </div>
               </div>
             )}
           </fieldset>
